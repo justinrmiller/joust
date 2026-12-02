@@ -12,8 +12,13 @@
 //!
 //! * `CREATE [OR REPLACE] TABLE t AS SELECT ...` materialises a Lance table.
 //! * `DROP TABLE t` drops the Lance table.
+//!
+//! A Lance dataset on the Hugging Face Hub (an `hf://` URI, see [`hub`])
+//! opens as a read-only local database: those statements, `INSERT`,
+//! indexing and imports are refused.
 
 pub mod functions;
+pub mod hub;
 pub mod import;
 pub mod media_udf;
 pub mod plan;
@@ -60,9 +65,16 @@ pub enum Database {
 }
 
 impl Database {
-    /// Opens a local database (a directory or object-store URI).
+    /// Opens a local database (a directory or object-store URI). On the
+    /// Hugging Face Hub, `uri` may also be the dataset or a table, and the
+    /// folder holding its tables opens (see [`hub::open`]).
     pub async fn open(uri: &str) -> Result<Self> {
-        Ok(Self::Local(LocalDatabase::open(uri).await?))
+        let database = if hub::is_hub_uri(uri) {
+            hub::open(uri).await?
+        } else {
+            LocalDatabase::open(uri).await?
+        };
+        Ok(Self::Local(database))
     }
 
     /// Connects to LanceDB Enterprise and probes what the server supports.
@@ -92,6 +104,15 @@ impl Database {
         match self {
             Self::Local(_) => None,
             Self::Remote(db) => Some(db),
+        }
+    }
+
+    /// Whether tables can't be created, changed, dropped or indexed (a
+    /// Hugging Face dataset).
+    pub fn read_only(&self) -> bool {
+        match self {
+            Self::Local(db) => db.read_only(),
+            Self::Remote(_) => false,
         }
     }
 
@@ -192,6 +213,8 @@ pub struct LocalDatabase {
 
 struct Inner {
     uri: String,
+    /// Refuses writes (a Hugging Face dataset).
+    read_only: bool,
     connection: Connection,
     session: SessionContext,
     registry: TableRegistry,
@@ -415,8 +438,14 @@ pub struct ResultSet {
 }
 
 impl LocalDatabase {
-    /// Connects to the LanceDB database at `uri` (a directory or object store URI).
+    /// Connects to the LanceDB database at `uri` (a directory or object store
+    /// URI). One on the Hugging Face Hub opens read-only.
     pub async fn open(uri: &str) -> Result<Self> {
+        Self::open_with(uri, hub::is_hub_uri(uri)).await
+    }
+
+    /// Connects to `uri`, refusing writes when `read_only`.
+    pub(crate) async fn open_with(uri: &str, read_only: bool) -> Result<Self> {
         let connection = lancedb::connect(uri)
             .execute()
             .await
@@ -440,6 +469,7 @@ impl LocalDatabase {
         let database = Self {
             inner: Arc::new(Inner {
                 uri: uri.to_string(),
+                read_only,
                 connection,
                 session,
                 registry,
@@ -453,6 +483,21 @@ impl LocalDatabase {
     /// The URI this database was opened with.
     pub fn uri(&self) -> &str {
         &self.inner.uri
+    }
+
+    pub fn read_only(&self) -> bool {
+        self.inner.read_only
+    }
+
+    /// Fails with why `action` can't run when the database is read-only.
+    fn check_writable(&self, action: &str) -> Result<()> {
+        if self.inner.read_only {
+            bail!(
+                "can't {action}: {} is a Hugging Face dataset, which joust opens read-only",
+                self.inner.uri
+            );
+        }
+        Ok(())
     }
 
     async fn table_names(&self) -> Result<Vec<String>> {
@@ -578,6 +623,7 @@ impl LocalDatabase {
         match &logical {
             LogicalPlan::Ddl(DdlStatement::CreateMemoryTable(create)) => {
                 let name = create.name.table().to_string();
+                self.check_writable(&format!("create table {name}"))?;
                 let rows = self
                     .create_table_as(
                         &name,
@@ -597,6 +643,7 @@ impl LocalDatabase {
                 if self.inner.registry.contains(drop.name.table()) =>
             {
                 let name = drop.name.table().to_string();
+                self.check_writable(&format!("drop table {name}"))?;
                 self.inner
                     .connection
                     .drop_table(&name, &[])
@@ -608,6 +655,10 @@ impl LocalDatabase {
                 outcome.notes.push(format!("Dropped LanceDB table {name}"));
                 outcome.catalog_changed = true;
                 return Ok(());
+            }
+            LogicalPlan::Dml(dml) if self.inner.registry.contains(dml.table_name.table()) => {
+                self.check_writable(&format!("change table {}", dml.table_name.table()))?;
+                outcome.catalog_changed = true;
             }
             LogicalPlan::Dml(_) | LogicalPlan::Ddl(_) => outcome.catalog_changed = true,
             _ => {}
@@ -717,12 +768,14 @@ impl LocalDatabase {
         &self,
         folder: std::path::PathBuf,
     ) -> Result<import::ImportSummary> {
+        self.check_writable("import media")?;
         let existing = self.table_names().await?;
         import_folder(&self.inner.connection, &existing, folder).await
     }
 
     /// Builds an index on `table.column`.
     pub async fn create_index(&self, table: &str, column: &str, kind: IndexKind) -> Result<String> {
+        self.check_writable(&format!("index {table}.{column}"))?;
         let entry = self
             .inner
             .registry
@@ -1400,6 +1453,65 @@ mod tests {
         std::fs::write(empty.join("notes.txt"), "hi").unwrap();
         let error = db.import_media_folder(empty).await.unwrap_err();
         assert!(error.to_string().contains("no supported media files"));
+    }
+
+    #[tokio::test]
+    async fn read_only_databases_refuse_writes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().to_str().unwrap();
+        lancedb::connect(path)
+            .execute()
+            .await
+            .unwrap()
+            .create_table("t", crate::test_support::numbers_batch(3))
+            .execute()
+            .await
+            .unwrap();
+        let db = Database::Local(LocalDatabase::open_with(path, true).await.unwrap());
+        assert!(db.read_only());
+        db.sync_catalog().await.unwrap();
+
+        // Reads, and views (which live in the session), work.
+        let outcome = db
+            .run_sql("CREATE VIEW v AS SELECT id FROM t; SELECT * FROM v", 100)
+            .await
+            .unwrap();
+        assert_eq!(rows(&outcome), 3);
+
+        for (sql, refused) in [
+            ("CREATE TABLE u AS SELECT * FROM t", "create table u"),
+            (
+                "CREATE OR REPLACE TABLE t AS SELECT 1 AS x",
+                "create table t",
+            ),
+            ("INSERT INTO t SELECT * FROM t", "change table t"),
+            ("DELETE FROM t WHERE id = 1", "change table t"),
+            ("DROP TABLE t", "drop table t"),
+        ] {
+            let message = db.run_sql(sql, 100).await.unwrap_err().to_string();
+            assert!(
+                message.contains(&format!("can't {refused}")) && message.contains("read-only"),
+                "{sql}: {message}"
+            );
+        }
+        let message = db
+            .create_index(&"t".into(), "id", IndexKind::Auto)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(message.contains("can't index t.id"), "{message}");
+        let message = db
+            .import_media_folder(dir.path().to_path_buf())
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(message.contains("can't import media"), "{message}");
+
+        // Nothing changed.
+        let catalog = db.sync_catalog().await.unwrap();
+        assert_eq!(catalog.len(), 1);
+        assert_eq!(catalog[0].num_rows, 3);
+        assert!(catalog[0].indices.is_empty());
     }
 
     #[test]

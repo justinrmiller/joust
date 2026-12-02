@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>joust: a desktop SQL workbench for LanceDB</title>
+  <meta name="description" content="joust is a desktop SQL workbench for LanceDB on Linux and macOS. Query local databases, Lance datasets on Hugging Face and LanceDB Enterprise servers with SQL, search by vector or full text, and look at the images and video in your tables.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="canonical" href="https://www.justinrmiller.com/joust/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://www.justinrmiller.com/joust/">
+  <meta property="og:title" content="joust: a desktop SQL workbench for LanceDB">
+  <meta property="og:description" content="Query LanceDB with SQL, search by vector or full text, and see the images and video in your tables. Free for Linux and macOS.">
+  <meta property="og:image" content="https://www.justinrmiller.com/joust/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="joust: a desktop SQL workbench for LanceDB, shown next to its results view in the Joust Dark theme.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="themes.js"></script>
+  <script src="main.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="joust home">
+        <img src="assets/favicon.svg" alt="" width="28" height="28">
+        <span>joust</span>
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="#tour">Tour</a></li>
+          <li><a href="#search">Search</a></li>
+          <li><a href="#enterprise">Enterprise</a></li>
+          <li><a href="#themes">Themes</a></li>
+          <li><a href="#download">Download</a></li>
+        </ul>
+      </nav>
+      <label class="picker js-only">
+        <span class="picker-label">Theme</span>
+        <select id="theme-select" aria-label="Page theme">
+          <option value="auto">Match my system</option>
+          <option value="joust-light">Joust Light</option>
+          <option value="joust-dark">Joust Dark</option>
+          <option value="lance-midnight">Lance Midnight</option>
+          <option value="nord">Nord</option>
+          <option value="dracula">Dracula</option>
+          <option value="solarized-light">Solarized Light</option>
+          <option value="gruvbox-dark">Gruvbox Dark</option>
+          <option value="tokyo-night">Tokyo Night</option>
+          <option value="catppuccin-mocha">Catppuccin Mocha</option>
+        </select>
+      </label>
+      <a class="btn btn-sm" href="https://github.com/justinrmiller/joust">GitHub</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -------------------------------------------------------------->
+    <section class="hero" id="top">
+      <div class="wrap">
+        <div class="hero-copy">
+          <div class="editor-pill" aria-hidden="true">
+            <span class="run-chip">&#9654; Run</span>
+            <code class="sql typed" id="typed">SELECT title, year, genre, poster FROM movies ORDER BY genre, year;</code>
+          </div>
+
+          <h1>A desktop SQL workbench for LanceDB.</h1>
+          <p class="lead">
+            Open a LanceDB database on your computer, a Lance dataset on Hugging Face or a
+            LanceDB Enterprise server, and query it with SQL. joust shows the pictures and
+            video stored in your tables, profiles each column, draws the query plan and
+            charts the result.
+          </p>
+
+          <div class="cta-row">
+            <a class="btn btn-primary" id="hero-download" href="#download">Download</a>
+            <a class="btn" href="#tour">Take the tour</a>
+          </div>
+          <p class="fineprint">
+            <span data-version>Latest release</span> &middot; macOS 11 or later &middot; 64-bit Linux on Intel, AMD and ARM &middot; MIT licence
+          </p>
+        </div>
+
+        <figure class="hero-shot shot">
+          <picture>
+            <source id="hero-dark" srcset="assets/themes/joust-dark.webp" media="(prefers-color-scheme: dark)">
+            <img id="hero-img" src="assets/themes/joust-light.webp" width="1440" height="900"
+                 alt="joust with the sample database open: the table list on the left, a query in the SQL editor, and the results grid listing films with their year, genre and poster size. The selected poster is previewed under the grid.">
+          </picture>
+        </figure>
+      </div>
+    </section>
+
+    <!-- What it opens ------------------------------------------------------>
+    <section class="strip" aria-label="What joust opens and recognises">
+      <div class="wrap strip-inner">
+        <div class="strip-group">
+          <span class="strip-label">Opens</span>
+          <ul class="chips">
+            <li class="accent">Local folders</li><li class="accent">Hugging Face datasets</li><li class="accent">LanceDB Enterprise</li>
+          </ul>
+        </div>
+        <div class="strip-group">
+          <span class="strip-label">Recognises</span>
+          <ul class="chips">
+            <li>png</li><li>jpeg</li><li>gif</li><li>webp</li><li>tiff</li><li>mp4</li><li>mov</li><li>webm</li><li>wav</li><li>mp3</li><li>flac</li><li>pdf</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tour -------------------------------------------------------------->
+    <section class="section" id="tour" aria-labelledby="tour-title">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 id="tour-title">Five tabs under every query</h2>
+          <p>Run a query with <kbd data-mod>Ctrl</kbd>+<kbd>Enter</kbd>, then look at the result in whichever way suits it. Every picture here is of the sample database, which joust can make for you in one click.</p>
+        </header>
+
+        <div class="tour">
+          <article class="tour-row">
+            <figure class="tour-shot shot">
+              <img src="assets/tour/results.webp" width="1137" height="528" loading="lazy"
+                   alt="The Results tab: a grid of films with title, year, genre and a poster column reading PNG 120×180 and the file size. The selected row's poster is previewed below, with Copy, Open, Save as and Find similar images buttons.">
+            </figure>
+            <div class="tour-copy">
+              <h3>Results</h3>
+              <ul class="ticks">
+                <li>The grid stays smooth with hundreds of thousands of rows.</li>
+                <li>Click a header to sort, drag its edge to resize, and move around with the arrow keys and <kbd>Page&nbsp;Up</kbd>/<kbd>Page&nbsp;Down</kbd>.</li>
+                <li>Binary cells say what they hold, such as <code>PNG 120×180 · 3.8 KB</code>, instead of a wall of hex.</li>
+                <li>The inspector shows the full value and previews images. <strong>Open</strong> hands a file to your usual app, <strong>Save as…</strong> writes it to disk.</li>
+                <li>Copy a value with <kbd data-mod>Ctrl</kbd>+<kbd>C</kbd>, or export the whole result as CSV.</li>
+              </ul>
+              <pre class="sql-block"><code class="sql">SELECT title, year, genre, poster
+FROM movies
+ORDER BY genre, year;</code></pre>
+            </div>
+          </article>
+
+          <article class="tour-row">
+            <figure class="tour-shot shot">
+              <img src="assets/tour/columns.webp" width="1137" height="528" loading="lazy"
+                   alt="The Columns tab: a card per column with row, distinct and null counts, a histogram of ids, the most common film titles, a histogram of years, and the top directors and genres.">
+            </figure>
+            <div class="tour-copy">
+              <h3>Columns</h3>
+              <ul class="ticks">
+                <li>A card for each column, with how many values are missing and how many are distinct.</li>
+                <li>Histograms for numbers, dates and the lengths of vectors.</li>
+                <li>The most common values of a text column.</li>
+                <li>For media columns, the mix of formats, file sizes and image dimensions.</li>
+              </ul>
+              <pre class="sql-block"><code class="sql">SELECT * FROM movies ORDER BY id;</code></pre>
+            </div>
+          </article>
+
+          <article class="tour-row">
+            <figure class="tour-shot shot">
+              <img src="assets/tour/media.webp" width="1137" height="528" loading="lazy"
+                   alt="The Media tab: a gallery of video clips, each with a poster frame, a 0:04 duration badge, its size and codec. The selected clip shows an eight-frame filmstrip and Play, Open and Find similar videos buttons.">
+            </figure>
+            <div class="tour-copy">
+              <h3>Media</h3>
+              <ul class="ticks">
+                <li>A gallery appears whenever a result has an image or video column.</li>
+                <li>Videos show a poster frame and their length. Select one for a filmstrip, its frame rate and codecs, and press <strong>Play</strong> to flip through it.</li>
+                <li><strong>Find similar images</strong> looks for pictures with a similar palette, using a colour vector stored in the table.</li>
+                <li>SQL functions read the files too: <code>media_type</code>, <code>media_width</code>, <code>media_duration</code>, <code>media_codec</code> and more.</li>
+              </ul>
+              <pre class="sql-block"><code class="sql">SELECT title, clip,
+       media_duration(clip) AS seconds,
+       media_codec(clip) AS codec
+FROM trailers ORDER BY genre;</code></pre>
+            </div>
+          </article>
+
+          <article class="tour-row">
+            <figure class="tour-shot shot">
+              <img src="assets/tour/plan.webp" width="1137" height="528" loading="lazy"
+                   alt="The Plan tab: the executed plan as a tree of operators from SortPreservingMergeExec down to RepartitionExec, each with its rows and time, and the slowest step named at the top: AggregateExec, 36.8 ms.">
+            </figure>
+            <div class="tour-copy">
+              <h3>Plan</h3>
+              <ul class="ticks">
+                <li>After every query, the plan that actually ran is drawn as a tree.</li>
+                <li>Each step shows the rows it produced and the time it took, with a bar comparing it to the slowest step.</li>
+                <li>Hover a step for all of its metrics. Drag to pan, and <kbd data-mod>Ctrl</kbd>+scroll to zoom.</li>
+                <li>The physical and logical plans are also there as text.</li>
+              </ul>
+              <pre class="sql-block"><code class="sql">SELECT country, count(*) AS events,
+       round(approx_percentile_cont(latency_ms, 0.95), 1) AS p95_ms
+FROM events
+GROUP BY country ORDER BY p95_ms DESC;</code></pre>
+            </div>
+          </article>
+
+          <article class="tour-row">
+            <figure class="tour-shot shot">
+              <img src="assets/tour/chart.webp" width="1137" height="528" loading="lazy"
+                   alt="The Chart tab: a line chart of events per day rising from January to March, with pickers for the chart type and the X and Y columns.">
+            </figure>
+            <div class="tour-copy">
+              <h3>Chart</h3>
+              <ul class="ticks">
+                <li>Bar, line, scatter and histogram charts of the current result.</li>
+                <li>joust picks a sensible start: a line for a time column, bars for a category.</li>
+                <li>Hover a point to read its values.</li>
+              </ul>
+              <pre class="sql-block"><code class="sql">SELECT date_trunc('day', ts) AS day,
+       count(*) AS events
+FROM events GROUP BY 1 ORDER BY 1;</code></pre>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Search ------------------------------------------------------------>
+    <section class="section section-alt" id="search" aria-labelledby="search-title">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 id="search-title">Vector and full-text search in SQL</h2>
+          <p>LanceDB&rsquo;s searches are table functions, so you can filter, join and sort what they return like any other table.</p>
+        </header>
+
+        <div class="search-grid">
+          <article class="card">
+            <div class="card-head">vector_search</div>
+            <div class="card-body">
+              <pre class="sql-block"><code class="sql">SELECT title, year, director, _distance
+FROM vector_search('movies', 'vector',
+  '[0.75, 0.1, 0, 0, 0, 0.55, 0, 0.35]',
+  8, 'cosine')
+ORDER BY _distance;</code></pre>
+              <p>The nearest neighbours of a vector, with a <code>_distance</code> column. Measure by <code>l2</code>, <code>cosine</code> or <code>dot</code>. Or select a vector cell in any result and press <strong>Find similar</strong>.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-head">fts</div>
+            <div class="card-body">
+              <pre class="sql-block"><code class="sql">SELECT id, title, year, _score
+FROM fts('movies', '{"match": {
+  "column": "title",
+  "terms": "die hard"}}')
+ORDER BY _score DESC;</code></pre>
+              <p>Full-text search, scored. It needs an index on the column: hover the column in the table list and build one with a click.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-head">CREATE TABLE … AS</div>
+            <div class="card-body">
+              <pre class="sql-block"><code class="sql">CREATE TABLE miyazaki AS
+SELECT title, year
+FROM movies
+WHERE director = 'Hayao Miyazaki';</code></pre>
+              <p>Keep a result as a real Lance table. <code>INSERT INTO</code> and <code>DROP TABLE</code> work as well, and the SQL is DataFusion&rsquo;s: joins, window functions, CTEs and <code>EXPLAIN</code>.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hugging Face ------------------------------------------------------>
+    <section class="section" id="hub" aria-labelledby="hub-title">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 id="hub-title">Lance datasets on Hugging Face</h2>
+          <p>Open a dataset on the Hub by name and query it where it is. joust reads only what each query needs, over HTTPS, so there&rsquo;s nothing to download first.</p>
+        </header>
+
+        <article class="ent-panel">
+          <figure class="shot">
+            <img src="assets/hub/dataset.webp" width="1440" height="900" loading="lazy"
+                 alt="joust with the EuroSAT dataset opened from the Hugging Face Hub: its test, train and validation tables with their indexes, a query that takes six tiles of each label, and a gallery of satellite tiles labelled Annual_Crop, Forest, Highway and so on. The status bar reads hf://datasets/lance-format/eurosat-lance/data, 3 tables, read-only.">
+          </figure>
+          <div class="ent-copy">
+            <h3>Open&hellip; &rarr; Hugging Face</h3>
+            <ul class="ticks">
+              <li>Give the dataset as <code>owner/name</code>, such as <code>lance-format/eurosat-lance</code>, as an <code>hf://</code> path or as its huggingface.co address.</li>
+              <li>joust finds the folder that holds the tables, which on most datasets is <code>data/</code>.</li>
+              <li>Datasets on the Hub are read-only. Views still work, because they live in joust.</li>
+              <li>Gated and private datasets use your <code>HF_TOKEN</code>. Without a token, the Hub limits how many requests you can make.</li>
+            </ul>
+            <p class="small">Shown: EuroSAT, Sentinel-2 satellite tiles (MIT licence).</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Enterprise -------------------------------------------------------->
+    <section class="section section-alt" id="enterprise" aria-labelledby="enterprise-title">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 id="enterprise-title">LanceDB Enterprise</h2>
+          <p>
+            Connect with the profiles and sign-in you already use for the <code>lancedb</code> command line.
+            SQL runs on the server, and the <strong>Database</strong> picker switches databases for every screen.
+          </p>
+        </header>
+
+        <div class="segmented js-only" role="tablist" aria-label="Enterprise screens">
+          <button type="button" role="tab" id="tab-functions" aria-controls="panel-functions" aria-selected="true">SQL</button>
+          <button type="button" role="tab" id="tab-jobs" aria-controls="panel-jobs" aria-selected="false" tabindex="-1">Jobs</button>
+          <button type="button" role="tab" id="tab-dashboards" aria-controls="panel-dashboards" aria-selected="false" tabindex="-1">Dashboards</button>
+        </div>
+
+        <div class="ent-panels">
+          <article class="ent-panel" id="panel-functions" role="tabpanel" aria-labelledby="tab-functions">
+            <figure class="shot">
+              <img src="assets/enterprise/function.webp" width="1440" height="900" loading="lazy"
+                   alt="A Function's tab: name_keywords version 1, its Python source, signature, packages and image, the versions list, and the products.keywords column it computes. The table list groups tables and views by namespace and lists the server's Functions.">
+            </figure>
+            <div class="ent-copy">
+              <h3>Functions and computed columns</h3>
+              <ul class="ticks">
+                <li>Open a Function to read its source, signature, packages and versions.</li>
+                <li>Computed columns are marked in the table list, with how many rows are fresh, stale or failed, and <strong>Refresh</strong> and <strong>Errors</strong> buttons.</li>
+                <li><strong>New version…</strong>, <strong>+ New</strong> and <strong>+ Column</strong> write the SQL for you to finish in the editor.</li>
+                <li><strong>Cancel</strong> stops the query on the server too.</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="ent-panel" id="panel-jobs" role="tabpanel" aria-labelledby="tab-jobs">
+            <figure class="shot">
+              <img src="assets/enterprise/jobs.webp" width="1440" height="900" loading="lazy"
+                   alt="The Jobs screen: a list of succeeded jobs such as function_refresh, sql and drop_object with their tables and durations, filters for all, active, failed and finished jobs, and a selected job's details, timeline and events.">
+            </figure>
+            <div class="ent-copy">
+              <h3>Jobs</h3>
+              <ul class="ticks">
+                <li>Index builds, compactions and refreshes, with filters, search, progress and workers.</li>
+                <li>A job&rsquo;s timeline and events, with <strong>Pause</strong>, <strong>Resume</strong> and <strong>Cancel</strong>.</li>
+                <li>A result with a <code>job_id</code> column gets an <strong>Open job</strong> button.</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="ent-panel" id="panel-dashboards" role="tabpanel" aria-labelledby="tab-dashboards">
+            <figure class="shot">
+              <img src="assets/enterprise/dashboards.webp" width="1440" height="900" loading="lazy"
+                   alt="The Dashboards screen for the last 7 days: 5 tables, 148 jobs finished, 0 active, a stacked bar chart of rows refreshed per day by Function, and a table health list.">
+            </figure>
+            <div class="ent-copy">
+              <h3>Dashboards</h3>
+              <ul class="ticks">
+                <li>The last day, week or month: tables, jobs finished and running, rows refreshed by each Function, and failed jobs.</li>
+                <li>Table health shows what needs compacting or indexing. Click a table to see its stats.</li>
+                <li>Across the cluster, service CPU hours and the slowest statements.</li>
+                <li><strong>Open in editor</strong> puts a tile&rsquo;s SQL in the editor so you can take it further.</li>
+              </ul>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- More features ----------------------------------------------------->
+    <section class="section" id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 id="features-title">Smaller things that help</h2>
+        </header>
+
+        <div class="feature-grid">
+          <article class="card card-body">
+            <h3><span class="dot" aria-hidden="true"></span>One Open dialog</h3>
+            <p>A folder on your computer, the sample database, a recent database, a dataset on Hugging Face or an Enterprise server, all from <strong>Open&hellip;</strong>.</p>
+          </article>
+          <article class="card card-body">
+            <h3><span class="dot" aria-hidden="true"></span>The table list</h3>
+            <p>Row counts, versions, sizes and indexes for each table. Click a column to add it to the editor, or hover it to build a scalar, vector or full-text index.</p>
+          </article>
+          <article class="card card-body">
+            <h3><span class="dot" aria-hidden="true"></span>Import a folder</h3>
+            <p><strong>Import media…</strong> turns a folder of images, audio, video and PDFs into a table, with thumbnails, sizes, lengths, codecs and colour vectors.</p>
+          </article>
+          <article class="card card-body">
+            <h3><span class="dot" aria-hidden="true"></span>Cancelling stops the query</h3>
+            <p><kbd>Esc</kbd> stops the query itself, not only the wait for it. Queries run on their own threads, so the window keeps responding while they work.</p>
+          </article>
+          <article class="card card-body">
+            <h3><span class="dot" aria-hidden="true"></span>A sample to play with</h3>
+            <p>One click makes a database of 64 films with generated posters and embeddings, 50,000 analytics events and, if you have ffmpeg, a short clip for each genre.</p>
+          </article>
+          <article class="card card-body">
+            <h3><span class="dot" aria-hidden="true"></span>Picks up where you left off</h3>
+            <p>Your theme, recent databases, row limit and query history are kept between sessions.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Themes ------------------------------------------------------------>
+    <section class="section section-alt" id="themes" aria-labelledby="themes-title">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 id="themes-title">Nine themes</h2>
+          <p>
+            Each comes with its own colours for SQL.
+            <span class="js-only">Pick one and this page changes to match.</span>
+          </p>
+        </header>
+
+        <div class="theme-grid" id="theme-grid">
+          <button type="button" class="theme-tile" data-theme="joust-light" aria-pressed="false">
+            <img src="assets/themes/joust-light-thumb.webp" width="480" height="300" loading="lazy" alt="">
+            <span>Joust Light</span>
+          </button>
+          <button type="button" class="theme-tile" data-theme="joust-dark" aria-pressed="false">
+            <img src="assets/themes/joust-dark-thumb.webp" width="480" height="300" loading="lazy" alt="">
+            <span>Joust Dark</span>
+          </button>
+          <button type="button" class="theme-tile" data-theme="lance-midnight" aria-pressed="false">
+            <img src="assets/themes/lance-midnight-thumb.webp" width="480" height="300" loading="lazy" alt="">
+            <span>Lance Midnight</span>
+          </button>
+          <button type="button" class="theme-tile" data-theme="nord" aria-pressed="false">
+            <img src="assets/themes/nord-thumb.webp" width="480" height="300" loading="lazy" alt="">
+            <span>Nord</span>
+          </button>
+          <button type="button" class="theme-tile" data-theme="dracula" aria-pressed="false">
+            <img src="assets/themes/dracula-thumb.webp" width="480" height="300" loading="lazy" alt="">
+            <span>Dracula</span>
+          </button>
+          <button type="button" class="theme-tile" data-theme="solarized-light" aria-pressed="false">
+            <img src="assets/themes/solarized-light-thumb.webp" width="480" height="300" loading="lazy" alt="">
+            <span>Solarized Light</span>
+          </button>
+          <button type="button" class="theme-tile" data-theme="gruvbox-dark" aria-pressed="false">
+            <img src="assets/themes/gruvbox-dark-thumb.webp" width="480" height="300" loading="lazy" alt="">
+            <span>Gruvbox Dark</span>
+          </button>
+          <button type="button" class="theme-tile" data-theme="tokyo-night" aria-pressed="false">
+            <img src="assets/themes/tokyo-night-thumb.webp" width="480" height="300" loading="lazy" alt="">
+            <span>Tokyo Night</span>
+          </button>
+          <button type="button" class="theme-tile" data-theme="catppuccin-mocha" aria-pressed="false">
+            <img src="assets/themes/catppuccin-mocha-thumb.webp" width="480" height="300" loading="lazy" alt="">
+            <span>Catppuccin Mocha</span>
+          </button>
+        </div>
+        <p class="theme-status js-only" id="theme-status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- Shortcuts --------------------------------------------------------->
+    <section class="section" id="shortcuts" aria-labelledby="shortcuts-title">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+          <p><span class="mod-note">On macOS, use <kbd>Cmd</kbd> where you see <kbd>Ctrl</kbd>.</span></p>
+        </header>
+
+        <div class="shortcut-grid">
+          <div class="card">
+            <div class="card-head">Editor</div>
+            <dl class="keys card-body">
+              <div><dt><kbd data-mod>Ctrl</kbd>+<kbd>Enter</kbd> or <kbd>F5</kbd></dt><dd>Run the editor, or only the selected text</dd></div>
+              <div><dt><kbd>Esc</kbd></dt><dd>Cancel the running query, even while typing</dd></div>
+            </dl>
+          </div>
+          <div class="card">
+            <div class="card-head">Results grid</div>
+            <dl class="keys card-body">
+              <div><dt><kbd>&uarr;</kbd> <kbd>&darr;</kbd> <kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Move the selection</dd></div>
+              <div><dt><kbd>Page&nbsp;Up</kbd> <kbd>Page&nbsp;Down</kbd></dt><dd>A page at a time</dd></div>
+              <div><dt><kbd data-mod>Ctrl</kbd>+<kbd>Home</kbd> / <kbd>End</kbd></dt><dd>First or last row</dd></div>
+              <div><dt><kbd data-mod>Ctrl</kbd>+<kbd>C</kbd></dt><dd>Copy the selected value</dd></div>
+              <div><dt><kbd>Shift</kbd>+scroll</dt><dd>Scroll sideways</dd></div>
+            </dl>
+          </div>
+          <div class="card">
+            <div class="card-head">Plan</div>
+            <dl class="keys card-body">
+              <div><dt>Drag</dt><dd>Pan the diagram</dd></div>
+              <div><dt><kbd data-mod>Ctrl</kbd>+scroll</dt><dd>Zoom</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download ---------------------------------------------------------->
+    <section class="section section-alt" id="download" aria-labelledby="download-title">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 id="download-title">Download</h2>
+          <p><span data-version>Latest release</span><span data-release-date></span>. Free and open source under the MIT licence.</p>
+        </header>
+
+        <div class="download-grid">
+          <article class="card" data-platform="mac">
+            <div class="card-head">Mac</div>
+            <div class="card-body">
+              <p class="platform-meta">macOS 11 or later, on Apple silicon or Intel.</p>
+              <div class="btn-col">
+                <a class="btn btn-primary" data-asset="mac-arm" href="https://github.com/justinrmiller/joust/releases/latest">Download for Apple silicon</a>
+                <a class="btn" data-asset="mac-intel" href="https://github.com/justinrmiller/joust/releases/latest">Download for Intel</a>
+              </div>
+              <details class="note" open>
+                <summary>Opening it the first time</summary>
+                <p>The download isn&rsquo;t signed by Apple yet, so macOS refuses to run it. Unpack it in Terminal and clear that flag once:</p>
+                <pre class="code"><code>tar xzf joust-*.tar.gz
+cd joust-*/
+xattr -d com.apple.quarantine joust
+./joust</code></pre>
+              </details>
+            </div>
+          </article>
+
+          <article class="card" data-platform="linux">
+            <div class="card-head">Linux</div>
+            <div class="card-body">
+              <p class="platform-meta">Ubuntu 22.04, Debian 12, Fedora 36 or anything newer.</p>
+              <div class="btn-col">
+                <a class="btn btn-primary" data-asset="linux-x86" href="https://github.com/justinrmiller/joust/releases/latest">Download for Intel / AMD</a>
+                <a class="btn" data-asset="linux-arm" href="https://github.com/justinrmiller/joust/releases/latest">Download for ARM</a>
+              </div>
+              <p class="small">Unpack it and run <code>install.sh</code> to add joust to your app menu:</p>
+              <pre class="code"><code>tar xzf joust-*.tar.gz
+./joust-*/install.sh</code></pre>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">From source</div>
+            <div class="card-body">
+              <p class="platform-meta">Rust 1.94 or newer, and <code>protoc</code> (the Protocol Buffers compiler).</p>
+              <pre class="code"><code>git clone https://github.com/justinrmiller/joust
+cd joust
+cargo run --release</code></pre>
+              <p class="small">The first build compiles several hundred crates and takes a while. The <a href="https://github.com/justinrmiller/joust#building">README</a> has the details.</p>
+            </div>
+          </article>
+        </div>
+
+        <p class="fineprint center download-foot">
+          Video frames need <a href="https://ffmpeg.org">ffmpeg</a> on your <code>PATH</code>; everything else works without it.
+          Older versions and checksums are on <a href="https://github.com/justinrmiller/joust/releases">GitHub Releases</a>.
+        </p>
+      </div>
+    </section>
+
+    <!-- Not yet ----------------------------------------------------------->
+    <section class="section" id="not-yet" aria-labelledby="not-yet-title">
+      <div class="wrap narrow">
+        <h2 id="not-yet-title">What it doesn&rsquo;t do (yet)</h2>
+        <ul class="limits">
+          <li>There&rsquo;s no Windows download.</li>
+          <li>The Mac downloads aren&rsquo;t signed or notarised, and come as a program to run from Terminal rather than an app for your Applications folder.</li>
+          <li>Hugging Face datasets are read-only, and queries that read whole columns download them, so they are much slower than on a local copy.</li>
+          <li>Video previews have no sound. <strong>Open</strong> plays the real file in your video player.</li>
+          <li><strong>Find similar images</strong> matches colours, not what is in the picture. For that, store embeddings from a model of your choice and use <code>vector_search</code>.</li>
+        </ul>
+        <p>Found something missing or broken? <a href="https://github.com/justinrmiller/joust/issues">Open an issue</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div class="brand">
+        <img src="assets/favicon.svg" alt="" width="24" height="24">
+        <span>joust</span>
+      </div>
+      <ul class="footer-links">
+        <li><a href="https://github.com/justinrmiller/joust">Source</a></li>
+        <li><a href="https://github.com/justinrmiller/joust/releases">Releases</a></li>
+        <li><a href="https://github.com/justinrmiller/joust/blob/main/CHANGELOG.md">Changelog</a></li>
+        <li><a href="https://github.com/justinrmiller/joust/issues">Report a problem</a></li>
+      </ul>
+      <p class="small">Not affiliated with LanceDB or Hugging Face.</p>
+    </div>
+  </footer>
+</body>
+</html>
