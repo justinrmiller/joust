@@ -218,6 +218,17 @@ downloaded copy; clear the quarantine flag once with
 `xattr -d com.apple.quarantine joust`. The Linux runtime libraries listed
 under [Building](#building) apply to release binaries too.
 
+On Linux, `install.sh` in the archive installs joust for you: the program
+in `~/.local/bin`, plus a desktop entry and icon so joust is in the app menu
+and the dock shows its icon. GNOME and KDE on Wayland take a window's dock
+icon only from its desktop entry, so without one joust gets a generic icon
+there. `sudo PREFIX=/usr/local ./install.sh` installs for everyone, and
+`./install.sh --uninstall` removes it again.
+
+```sh
+./joust-<version>-<target>/install.sh
+```
+
 ## Building
 
 Requirements:
@@ -476,6 +487,9 @@ machine into `dist/`.
 | `src/profile.rs` | Column profiling |
 | `src/results.rs` | Result formatting, sorting, CSV export |
 | `scripts/` | Packaging, coverage summary, Lance dataset loader, release preparation, pin check (tests in `scripts/tests/`) |
-| `.github/` | CI and release workflows, the shared protoc install step, Dependabot |
+| `.github/` | CI, release and landing-site workflows, the shared protoc install step, Dependabot |
+| `assets/icon.png` | The app icon, made by `joust-landing-site/make_assets.py` |
+| `packaging/linux/` | The desktop entry and `install.sh` that Linux release archives include |
+| `joust-landing-site/` | The website, published to GitHub Pages (see its README) |
 | `deny.toml` | cargo-deny policy: advisories, licenses, sources |
 | `pyproject.toml`, `uv.lock` | Python dependencies of the scripts (`lancedb`, `pylance`, kept on the Rust crates' releases) |

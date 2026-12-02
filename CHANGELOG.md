@@ -10,6 +10,19 @@ it at the top of the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- An app icon, a lance, on the window and in the taskbar, and in the Dock on
+  macOS.
+- Linux release archives include a desktop entry, the icon and `install.sh`,
+  which installs joust in `~/.local` (or another `PREFIX`) so it is in the app
+  menu and the dock shows its icon, Wayland included. The window's app id is
+  now `joust` to match the entry.
+- A one-page website in `joust-landing-site/`, published to GitHub Pages by
+  `.github/workflows/pages.yml` when a push to `main` changes it. It can show
+  itself in any of joust's nine themes. Pushes to `main` that only change the
+  site skip CI.
+
 ## [0.2.0] - 2026-12-01
 
 joust now works with more than local folders: it connects to LanceDB
