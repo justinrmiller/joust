@@ -10,6 +10,14 @@ it at the top of the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- Dependencies updated to their newest releases at least 14 days old (#20):
+  base64 0.23, dirs 7, rfd 0.18 and sha2 0.11, compatible updates across
+  Cargo.lock (among them arrow 58.4.2 and DataFusion 54.2.0), pyarrow 26 for
+  the Python scripts, and in CI the GitHub Actions and cargo-deny 0.21.
+  lancedb stays on 0.41 and lance on 14.
+
 ## [0.2.0] - 2026-11-27
 
 ### Added
