@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build joust in release mode and package it for distribution:
 #
-#   dist/joust-<version>-<target>.tar.gz          joust, README.md, LICENSE
+#   dist/joust-<version>-<target>.tar.gz          joust, README.md, LICENSE (and on
+#                                                  Linux joust.desktop, joust.png, install.sh)
 #   dist/joust-<version>-<target>.tar.gz.sha256   its SHA-256 checksum
 #
 # Usage: scripts/package.sh [target]
@@ -25,6 +26,12 @@ stage="target/dist/${name}"
 rm -rf "$stage"
 mkdir -p "$stage" dist
 cp "target/${target}/release/joust" README.md LICENSE "$stage/"
+# Linux archives also get a desktop entry, the icon and install.sh, which
+# installs all three so joust is in the app menu and the dock shows its icon.
+if [[ "$target" == *-linux-* ]]; then
+    cp packaging/linux/joust.desktop packaging/linux/install.sh "$stage/"
+    cp assets/icon.png "$stage/joust.png"
+fi
 
 # COPYFILE_DISABLE keeps macOS tar from adding `._*` resource-fork files.
 COPYFILE_DISABLE=1 tar -C target/dist -czf "dist/${name}.tar.gz" "$name"

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=joust
+GenericName=SQL Workbench
+Comment=Query LanceDB databases with SQL
+Exec=joust
+Icon=joust
+Terminal=false
+Categories=Development;Database;
+Keywords=LanceDB;Lance;SQL;vector;database;
+StartupWMClass=joust

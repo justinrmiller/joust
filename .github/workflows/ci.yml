@@ -14,6 +14,11 @@ on:
   pull_request:
   push:
     branches: [main]
+    # Pushes that only change the landing site skip CI (pages.yml publishes
+    # it). Pull requests still run everything.
+    paths-ignore:
+      - "joust-landing-site/**"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
