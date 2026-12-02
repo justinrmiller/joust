@@ -10,28 +10,18 @@ it at the top of the GitHub release notes.
 
 ## [Unreleased]
 
-### Added
-
-- An app icon, a lance, on the window and in the taskbar, and in the Dock on
-  macOS.
-- Linux release archives include a desktop entry, the icon and `install.sh`,
-  which installs joust in `~/.local` (or another `PREFIX`) so it is in the app
-  menu and the dock shows its icon, Wayland included. The window's app id is
-  now `joust` to match the entry.
-- A one-page website in `joust-landing-site/`, published to GitHub Pages by
-  `.github/workflows/pages.yml` when a push to `main` changes it. It can show
-  itself in any of joust's nine themes. Pushes to `main` that only change the
-  site skip CI.
-
 ## [0.2.0] - 2026-12-01
 
 joust now works with more than local folders: it connects to LanceDB
 Enterprise servers, and opens Lance datasets on the Hugging Face Hub
-read-only, without downloading them. It moves to lancedb 0.41 and lance 14,
-and every button now follows one shared style in all nine themes. Prebuilt
-binaries are for the same four platforms as 0.1.0. There was no 0.1.1
-release (the `v0.1.1` tag's build failed because `Cargo.toml` still said
-0.1.0); its one fix, for building from source, is in this release.
+read-only, without downloading them. It has an app icon, a lance, and on Linux
+`install.sh` in the release archive adds joust to the app menu. It moves to
+lancedb 0.41 and lance 14, and every button now follows one shared style in
+all nine themes. joust also has a website:
+<https://www.justinrmiller.com/joust/>. Prebuilt binaries are for the same
+four platforms as 0.1.0. There was no 0.1.1 release (the `v0.1.1` tag's build
+failed because `Cargo.toml` still said 0.1.0); its one fix, for building from
+source, is in this release.
 
 ### Added
 
@@ -52,7 +42,17 @@ release (the `v0.1.1` tag's build failed because `Cargo.toml` still said
   huggingface.co address, finding the folder that holds its tables, and
   reads it over HTTPS without downloading it. Hub databases are read-only:
   `CREATE TABLE … AS`, `INSERT`, `DROP TABLE`, indexing and media imports are
-  refused. Gated and private datasets use `HF_TOKEN`.
+  refused. Gated and private datasets use `HF_TOKEN` (#22).
+- An app icon, a lance, on the window and in the taskbar, and in the Dock on
+  macOS (#23).
+- Linux release archives include a desktop entry, the icon and `install.sh`,
+  which installs joust in `~/.local` (or another `PREFIX`) so it is in the app
+  menu and the dock shows its icon, Wayland included. The window's app id is
+  now `joust` to match the entry (#23).
+- A website, <https://www.justinrmiller.com/joust/>: a tour of joust that can
+  show itself in any of the app's nine themes. `.github/workflows/pages.yml`
+  publishes it from `joust-landing-site/` when a push to `main` changes it, and
+  pushes to `main` that only change the site skip CI (#23).
 - `scripts/load_lance.py` loads a Lance dataset (a local `*.lance` directory or
   an object store / `hf://` URI) into a table of a LanceDB database (#3).
 - CI on every pull request and push to `main`: rustfmt; clippy and the tests on
