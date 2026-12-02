@@ -61,7 +61,9 @@ workflow**). Nothing else in the repository is published.
 ## Keeping it in sync
 
 The page describes what you can do with joust rather than how it's built; build details stay in
-the joust README, which the download section links to. The copy matches joust 0.2.0. When the app
+the joust README, which the download section links to. The copy matches joust 0.2.0, and the two
+`data-version` spans in `index.html` say `joust 0.2.0` for visitors without JavaScript (the release
+lookup replaces them); bump them with each release. When the app
 gains features, loses a limitation or gets new screenshots, update `index.html` and run:
 
 ```sh
