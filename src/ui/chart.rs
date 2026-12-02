@@ -10,7 +10,7 @@ use iced::alignment;
 use iced::mouse::{self, Cursor};
 use iced::widget::canvas::{self, Action, Event, Frame, Geometry, Path, Stroke, Text};
 use iced::widget::text::Alignment;
-use iced::{Color, Font, Pixels, Point, Rectangle, Renderer, Size, Theme, Vector, font};
+use iced::{Color, Font, Pixels, Point, Rectangle, Renderer, Size, Theme, Vector};
 use lancedb::arrow::arrow_array::cast::AsArray;
 use lancedb::arrow::arrow_array::types::Int64Type;
 use lancedb::arrow::arrow_array::{Array, Float64Array};
@@ -930,14 +930,7 @@ fn tooltip(
             position: Point::new(origin.x + 10.0, origin.y + 6.0 + 17.0 * i as f32),
             color: paper,
             size: Pixels(12.0),
-            font: if i == 0 {
-                Font {
-                    weight: font::Weight::Semibold,
-                    ..Font::DEFAULT
-                }
-            } else {
-                Font::DEFAULT
-            },
+            font: if i == 0 { theme::BOLD } else { Font::DEFAULT },
             ..Text::default()
         });
     }

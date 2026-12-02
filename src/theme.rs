@@ -3,11 +3,43 @@
 //! Each [`ThemeId`] maps to an iced [`Theme`] (three custom palettes plus six
 //! of iced's built-ins) and carries the extra colours iced does not model:
 //! SQL syntax colours and chart colours.
+//!
+//! Views style every widget through the functions here rather than inline,
+//! so the same kind of control looks the same everywhere.
 
 use iced::border::Radius;
-use iced::widget::{button, container, pick_list, text_editor, text_input};
-use iced::{Background, Border, Color, Shadow, Theme, Vector, color};
+use iced::overlay::menu;
+use iced::theme::palette;
+use iced::widget::{
+    button, container, pane_grid, pick_list, progress_bar, text, text_editor, text_input,
+};
+use iced::{Border, Color, Font, Padding, Shadow, Theme, Vector, color, font};
 use serde::{Deserialize, Serialize};
+
+/// Headings, labels and emphasis.
+///
+/// Bold rather than semibold: when the default sans-serif family is not
+/// installed, cosmic-text's fallback only takes faces of the exact weight
+/// asked for, and the common fallbacks (Noto Sans, DejaVu Sans, Liberation
+/// Sans) ship regular and bold only, so semibold text landed on whatever
+/// 600-weight face was installed, often a serif.
+pub const BOLD: Font = Font {
+    weight: font::Weight::Bold,
+    ..Font::DEFAULT
+};
+
+/// Text size of an empty-state card's title.
+pub const TITLE_SIZE: f32 = 20.0;
+/// Text size of a dialog, screen or panel heading.
+pub const HEADING_SIZE: f32 = 17.0;
+
+/// Corner radius of controls: buttons, list rows, tabs, inputs, pick lists
+/// and banners.
+pub const RADIUS: f32 = 6.0;
+/// Corner radius of badges and tooltips.
+pub const BADGE_RADIUS: f32 = 4.0;
+/// Corner radius of cards and dialogs.
+pub const CARD_RADIUS: f32 = 8.0;
 
 /// Every theme joust ships with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -273,12 +305,75 @@ pub fn hover(theme: &Theme) -> Color {
     )
 }
 
+/// Label colour of disabled buttons: [`muted`], or nearer the text colour
+/// where the theme's own text contrast is low (Solarized Light), so it
+/// keeps 3:1 on the disabled surface ([`chrome`]).
+pub fn disabled_text(theme: &Theme) -> Color {
+    let palette = theme.extended_palette();
+    let (text, background) = (palette.background.base.text, palette.background.base.color);
+    let surface = chrome(theme);
+    [0.42, 0.32, 0.22, 0.12]
+        .into_iter()
+        .map(|amount| mix(text, background, amount))
+        .find(|color| color.relative_contrast(surface) >= 3.0)
+        .unwrap_or(text)
+}
+
+/// Background for pressed buttons and rows: a step past [`hover`].
+pub fn pressed(theme: &Theme) -> Color {
+    let palette = theme.extended_palette();
+    mix(
+        palette.background.base.color,
+        palette.background.base.text,
+        0.12,
+    )
+}
+
 /// Background for selected rows and cells.
 pub fn selection(theme: &Theme) -> Color {
     let palette = theme.extended_palette();
     Color {
         a: 0.22,
         ..palette.primary.base.color
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Text styles
+// ---------------------------------------------------------------------------
+
+/// Secondary text (labels, hints).
+pub fn muted_text(theme: &Theme) -> text::Style {
+    text::Style {
+        color: Some(muted(theme)),
+    }
+}
+
+/// Faint text (types, row numbers, notes).
+pub fn faint_text(theme: &Theme) -> text::Style {
+    text::Style {
+        color: Some(faint(theme)),
+    }
+}
+
+/// A passed check.
+pub fn success_text(theme: &Theme) -> text::Style {
+    text::Style {
+        color: Some(theme.extended_palette().success.base.color),
+    }
+}
+
+/// A check that needs attention.
+pub fn warning_text(theme: &Theme) -> text::Style {
+    text::Style {
+        color: Some(theme.extended_palette().warning.base.color),
+    }
+}
+
+/// An inline error.
+pub fn danger_text(theme: &Theme) -> text::Style {
+    text::Style {
+        color: Some(theme.extended_palette().danger.base.color),
     }
 }
 
@@ -325,7 +420,7 @@ pub fn card(theme: &Theme) -> container::Style {
         border: Border {
             color: divider(theme),
             width: 1.0,
-            radius: 8.0.into(),
+            radius: CARD_RADIUS.into(),
         },
         ..container::Style::default()
     }
@@ -369,7 +464,7 @@ pub fn badge(theme: &Theme) -> container::Style {
         background: Some(hover(theme).into()),
         text_color: Some(muted(theme)),
         border: Border {
-            radius: 4.0.into(),
+            radius: BADGE_RADIUS.into(),
             ..Border::default()
         },
         ..container::Style::default()
@@ -383,7 +478,31 @@ pub fn accent_badge(theme: &Theme) -> container::Style {
         background: Some(selection(theme).into()),
         text_color: Some(palette.background.base.text),
         border: Border {
-            radius: 4.0.into(),
+            radius: BADGE_RADIUS.into(),
+            ..Border::default()
+        },
+        ..container::Style::default()
+    }
+}
+
+/// A round status dot of `color` (in a square container).
+pub fn dot(color: Color) -> container::Style {
+    container::Style {
+        background: Some(color.into()),
+        border: Border {
+            radius: Radius::new(f32::MAX),
+            ..Border::default()
+        },
+        ..container::Style::default()
+    }
+}
+
+/// A small square legend swatch of `color`.
+pub fn swatch(color: Color) -> container::Style {
+    container::Style {
+        background: Some(color.into()),
+        border: Border {
+            radius: 2.0.into(),
             ..Border::default()
         },
         ..container::Style::default()
@@ -405,7 +524,7 @@ pub fn error_banner(theme: &Theme) -> container::Style {
         border: Border {
             color: palette.danger.base.color,
             width: 1.0,
-            radius: 6.0.into(),
+            radius: RADIUS.into(),
         },
         ..container::Style::default()
     }
@@ -429,7 +548,7 @@ pub fn info_banner(theme: &Theme) -> container::Style {
                 ..palette.success.base.color
             },
             width: 1.0,
-            radius: 6.0.into(),
+            radius: RADIUS.into(),
         },
         ..container::Style::default()
     }
@@ -442,7 +561,7 @@ pub fn tooltip(theme: &Theme) -> container::Style {
         background: Some(palette.background.base.text.into()),
         text_color: Some(palette.background.base.color),
         border: Border {
-            radius: 4.0.into(),
+            radius: BADGE_RADIUS.into(),
             ..Border::default()
         },
         ..container::Style::default()
@@ -457,60 +576,118 @@ pub fn rule(theme: &Theme) -> container::Style {
     }
 }
 
+/// Behind the workspace's panes: their 1px spacing shows it as dividers.
+pub fn pane_gaps(theme: &Theme) -> container::Style {
+    rule(theme)
+}
+
+/// The workspace's resizable panes: accent split lines while dragging.
+pub fn panes(theme: &Theme) -> pane_grid::Style {
+    let accent = theme.extended_palette().primary.base.color;
+    pane_grid::Style {
+        hovered_region: pane_grid::Highlight {
+            background: hover(theme).into(),
+            border: Border::default(),
+        },
+        picked_split: pane_grid::Line {
+            color: accent,
+            width: 2.0,
+        },
+        hovered_split: pane_grid::Line {
+            color: accent,
+            width: 2.0,
+        },
+    }
+}
+
+/// A thin progress bar filled with `bar` (job progress, value shares).
+pub fn meter(theme: &Theme, bar: Color) -> progress_bar::Style {
+    progress_bar::Style {
+        background: divider(theme).into(),
+        bar: bar.into(),
+        border: Border {
+            radius: Radius::new(f32::MAX),
+            ..Border::default()
+        },
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Button styles
 // ---------------------------------------------------------------------------
+//
+// A text button takes one of four roles (primary, secondary, ghost, danger)
+// and one of the `ButtonSize`s, so buttons side by side share their font,
+// height, radius and padding and differ only in colour. Rows and toggles
+// that stay selected use `list_item`; result and dialog tabs use `tab`.
+// Disabled buttons of every role look alike: no accent, muted text.
 
-/// Filled accent button (Run).
-pub fn primary_button(theme: &Theme, status: button::Status) -> button::Style {
-    let palette = theme.extended_palette();
-    let base = match status {
-        button::Status::Hovered | button::Status::Pressed => palette.primary.strong,
-        _ => palette.primary.base,
-    };
-    button::Style {
-        background: Some(Background::Color(base.color)),
-        text_color: base.text,
-        border: Border {
-            radius: 6.0.into(),
-            ..Border::default()
-        },
-        ..button::Style::default()
-    }
-    .with_disabled(status, theme)
+/// Text size and padding of a text button, whatever its role.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ButtonSize {
+    /// Top bar, toolbars, dialogs and empty-state cards.
+    Regular,
+    /// Actions inside panels: result headers, the inspector, job details.
+    Compact,
+    /// Per-row actions in the sidebar and on dashboard tiles.
+    Mini,
 }
 
-/// Outlined neutral button.
+impl ButtonSize {
+    pub fn text(self) -> f32 {
+        match self {
+            ButtonSize::Regular => 13.0,
+            ButtonSize::Compact => 12.0,
+            ButtonSize::Mini => 11.0,
+        }
+    }
+
+    pub fn padding(self) -> Padding {
+        match self {
+            ButtonSize::Regular => Padding::from([6, 14]),
+            ButtonSize::Compact => Padding::from([4, 10]),
+            ButtonSize::Mini => Padding::from([1, 6]),
+        }
+    }
+}
+
+/// Filled accent button: a view's main action (Run, Open, Connect).
+pub fn primary_button(theme: &Theme, status: button::Status) -> button::Style {
+    filled(theme.extended_palette().primary.base, theme, status)
+}
+
+/// Outlined neutral button: every other action.
 pub fn secondary_button(theme: &Theme, status: button::Status) -> button::Style {
     let palette = theme.extended_palette();
-    let background = match status {
-        button::Status::Hovered | button::Status::Pressed => hover(theme),
-        _ => palette.background.base.color,
-    };
     button::Style {
-        background: Some(Background::Color(background)),
+        background: Some(
+            match status {
+                button::Status::Hovered => hover(theme),
+                button::Status::Pressed => pressed(theme),
+                _ => palette.background.base.color,
+            }
+            .into(),
+        ),
         text_color: palette.background.base.text,
-        border: Border {
-            color: divider(theme),
-            width: 1.0,
-            radius: 6.0.into(),
-        },
+        border: outline(theme),
         ..button::Style::default()
     }
     .with_disabled(status, theme)
 }
 
-/// Borderless button that only shows a background on hover.
+/// Borderless button that only shows a background on hover (glyph
+/// buttons, column names, recent paths).
 pub fn ghost_button(theme: &Theme, status: button::Status) -> button::Style {
     let palette = theme.extended_palette();
     button::Style {
         background: match status {
-            button::Status::Hovered | button::Status::Pressed => Some(hover(theme).into()),
+            button::Status::Hovered => Some(hover(theme).into()),
+            button::Status::Pressed => Some(pressed(theme).into()),
             _ => None,
         },
         text_color: palette.background.base.text,
         border: Border {
-            radius: 5.0.into(),
+            radius: RADIUS.into(),
             ..Border::default()
         },
         ..button::Style::default()
@@ -518,7 +695,13 @@ pub fn ghost_button(theme: &Theme, status: button::Status) -> button::Style {
     .with_disabled(status, theme)
 }
 
-/// A list row (sidebar items); `selected` keeps it highlighted.
+/// Filled danger button: confirms something destructive.
+pub fn danger_button(theme: &Theme, status: button::Status) -> button::Style {
+    filled(theme.extended_palette().danger.base, theme, status)
+}
+
+/// A list row (sidebar items, segmented toggles); `selected` keeps it
+/// highlighted.
 pub fn list_item(selected: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |theme, status| {
         let palette = theme.extended_palette();
@@ -526,7 +709,8 @@ pub fn list_item(selected: bool) -> impl Fn(&Theme, button::Status) -> button::S
             Some(selection(theme).into())
         } else {
             match status {
-                button::Status::Hovered | button::Status::Pressed => Some(hover(theme).into()),
+                button::Status::Hovered => Some(hover(theme).into()),
+                button::Status::Pressed => Some(pressed(theme).into()),
                 _ => None,
             }
         };
@@ -534,11 +718,12 @@ pub fn list_item(selected: bool) -> impl Fn(&Theme, button::Status) -> button::S
             background,
             text_color: palette.background.base.text,
             border: Border {
-                radius: 5.0.into(),
+                radius: RADIUS.into(),
                 ..Border::default()
             },
             ..button::Style::default()
         }
+        .with_disabled(status, theme)
     }
 }
 
@@ -553,14 +738,13 @@ pub fn tab(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
         };
         button::Style {
             background: match status {
-                button::Status::Hovered | button::Status::Pressed if !active => {
-                    Some(hover(theme).into())
-                }
+                button::Status::Hovered if !active => Some(hover(theme).into()),
+                button::Status::Pressed if !active => Some(pressed(theme).into()),
                 _ => None,
             },
             text_color,
             border: Border {
-                radius: 5.0.into(),
+                radius: RADIUS.into(),
                 ..Border::default()
             },
             ..button::Style::default()
@@ -580,22 +764,74 @@ pub fn tab_indicator(active: bool) -> impl Fn(&Theme) -> container::Style {
     }
 }
 
+/// A button filled with `pair`'s colour. Hover and press move the fill
+/// away from the label's colour, so the label only gains contrast.
+fn filled(pair: palette::Pair, theme: &Theme, status: button::Status) -> button::Style {
+    let label = label_on(pair);
+    let away = if label.relative_luminance() < 0.5 {
+        Color::WHITE
+    } else {
+        Color::BLACK
+    };
+    let background = match status {
+        button::Status::Hovered => mix(pair.color, away, 0.12),
+        button::Status::Pressed => mix(pair.color, away, 0.24),
+        _ => pair.color,
+    };
+    button::Style {
+        background: Some(background.into()),
+        text_color: label,
+        border: Border {
+            radius: RADIUS.into(),
+            ..Border::default()
+        },
+        ..button::Style::default()
+    }
+    .with_disabled(status, theme)
+}
+
+/// A label colour for `pair`'s fill: its own text colour when that reaches
+/// 4.5:1 (WCAG AA), else black or white, whichever reads better. iced's
+/// palette settles for less on mid-tone fills such as Joust Light's red.
+fn label_on(pair: palette::Pair) -> Color {
+    let black = Color::BLACK.relative_contrast(pair.color);
+    let white = Color::WHITE.relative_contrast(pair.color);
+    if pair.text.relative_contrast(pair.color) >= 4.5 {
+        pair.text
+    } else if black >= white {
+        Color::BLACK
+    } else {
+        Color::WHITE
+    }
+}
+
+/// The 1px outline of secondary buttons, inputs and pick lists.
+fn outline(theme: &Theme) -> Border {
+    Border {
+        color: divider(theme),
+        width: 1.0,
+        radius: RADIUS.into(),
+    }
+}
+
 trait WithDisabled {
     fn with_disabled(self, status: button::Status, theme: &Theme) -> Self;
 }
 
 impl WithDisabled for button::Style {
+    /// Any role, disabled: a neutral outlined surface (none for buttons
+    /// without one) and [`disabled_text`], so it reads as unavailable but
+    /// stays legible.
     fn with_disabled(self, status: button::Status, theme: &Theme) -> Self {
-        if status == button::Status::Disabled {
-            button::Style {
-                background: self
-                    .background
-                    .map(|background| background.scale_alpha(0.45)),
-                text_color: faint(theme),
-                ..self
-            }
-        } else {
-            self
+        if status != button::Status::Disabled {
+            return self;
+        }
+        let surface = self.background.is_some();
+        button::Style {
+            background: surface.then(|| chrome(theme).into()),
+            text_color: disabled_text(theme),
+            border: if surface { outline(theme) } else { self.border },
+            ..self
         }
     }
 }
@@ -632,8 +868,7 @@ pub fn input(theme: &Theme, status: text_input::Status) -> text_input::Style {
         background: palette.background.base.color.into(),
         border: Border {
             color: border_color,
-            width: 1.0,
-            radius: 6.0.into(),
+            ..outline(theme)
         },
         placeholder: faint(theme),
         selection: selection(theme),
@@ -641,7 +876,7 @@ pub fn input(theme: &Theme, status: text_input::Status) -> text_input::Style {
     }
 }
 
-/// Compact pick lists in toolbars.
+/// Pick lists: outlined like secondary buttons.
 pub fn picker(theme: &Theme, status: pick_list::Status) -> pick_list::Style {
     let palette = theme.extended_palette();
     let default = pick_list::default(theme, status);
@@ -650,19 +885,31 @@ pub fn picker(theme: &Theme, status: pick_list::Status) -> pick_list::Style {
             pick_list::Status::Hovered | pick_list::Status::Opened { .. } => hover(theme).into(),
             _ => palette.background.base.color.into(),
         },
-        border: Border {
-            color: divider(theme),
-            width: 1.0,
-            radius: 6.0.into(),
-        },
+        border: outline(theme),
         placeholder_color: faint(theme),
         ..default
+    }
+}
+
+/// A pick list's open menu: a raised card whose option under the cursor
+/// is highlighted like a selected row.
+pub fn menu(theme: &Theme) -> menu::Style {
+    let palette = theme.extended_palette();
+    let card = raised_card(theme);
+    menu::Style {
+        background: palette.background.base.color.into(),
+        border: outline(theme),
+        text_color: palette.background.base.text,
+        selected_text_color: palette.background.base.text,
+        selected_background: selection(theme).into(),
+        shadow: card.shadow,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use iced::Background;
 
     #[test]
     fn at_least_five_distinct_themes() {
@@ -723,29 +970,60 @@ mod tests {
         }
     }
 
+    type ButtonStyle = fn(&Theme, button::Status) -> button::Style;
+
+    /// The four button roles.
+    const ROLES: [(&str, ButtonStyle); 4] = [
+        ("primary", primary_button),
+        ("secondary", secondary_button),
+        ("ghost", ghost_button),
+        ("danger", danger_button),
+    ];
+
+    /// A style's background as drawn over the theme's background.
+    fn backdrop_of(style: &button::Style, theme: &Theme) -> Color {
+        let base = theme.extended_palette().background.base.color;
+        match style.background {
+            Some(Background::Color(color)) => mix(base, Color { a: 1.0, ..color }, color.a),
+            _ => base,
+        }
+    }
+
     #[test]
     fn interactive_styles_react_to_state() {
         use button::Status;
         for id in ThemeId::ALL {
             let theme = id.to_theme();
             let palette = theme.extended_palette();
-            for style in [primary_button, secondary_button, ghost_button] {
+            for (role, style) in ROLES {
                 let active = style(&theme, Status::Active);
-                assert_ne!(
-                    style(&theme, Status::Hovered).background,
-                    active.background,
-                    "{id}"
+                let hovered = style(&theme, Status::Hovered);
+                let pressed = style(&theme, Status::Pressed);
+                assert_ne!(hovered.background, active.background, "{id} {role}");
+                assert_ne!(pressed.background, hovered.background, "{id} {role}");
+                assert_ne!(pressed.background, active.background, "{id} {role}");
+                assert_eq!(hovered.border.radius, active.border.radius, "{id} {role}");
+                assert_eq!(active.border.radius, RADIUS.into(), "{id} {role}");
+                let disabled = style(&theme, Status::Disabled);
+                assert_eq!(disabled.text_color, disabled_text(&theme), "{id} {role}");
+                assert!(
+                    disabled.background.is_none()
+                        || disabled.background == Some(chrome(&theme).into()),
+                    "{id} {role}: disabled buttons drop the accent"
                 );
-                assert_eq!(
-                    style(&theme, Status::Pressed),
-                    style(&theme, Status::Hovered)
-                );
-                assert_eq!(style(&theme, Status::Disabled).text_color, faint(&theme));
             }
             let unselected = list_item(false);
             assert_ne!(
                 unselected(&theme, Status::Hovered).background,
                 unselected(&theme, Status::Active).background
+            );
+            assert_ne!(
+                unselected(&theme, Status::Pressed).background,
+                unselected(&theme, Status::Hovered).background
+            );
+            assert_eq!(
+                unselected(&theme, Status::Disabled).text_color,
+                disabled_text(&theme)
             );
             let selected = list_item(true);
             assert_eq!(
@@ -755,6 +1033,10 @@ mod tests {
             );
             assert!(tab(true)(&theme, Status::Hovered).background.is_none());
             assert!(tab(false)(&theme, Status::Hovered).background.is_some());
+            assert_ne!(
+                tab(false)(&theme, Status::Pressed).background,
+                tab(false)(&theme, Status::Hovered).background
+            );
             assert!(tab_indicator(true)(&theme).background.is_some());
             assert!(tab_indicator(false)(&theme).background.is_none());
 
@@ -770,10 +1052,33 @@ mod tests {
                 picker(&theme, pick_list::Status::Active).background,
                 palette.background.base.color.into()
             );
+            assert_eq!(
+                picker(&theme, pick_list::Status::Active).border,
+                secondary_button(&theme, Status::Active).border,
+                "pick lists are outlined like secondary buttons"
+            );
+            assert_eq!(menu(&theme).selected_background, selection(&theme).into());
             let editor = editor(&theme, text_editor::Status::Focused { is_hovered: false });
             assert_eq!(editor.border.width, 0.0);
 
             assert_eq!(error_banner(&theme).border.color, palette.danger.base.color);
+            assert_eq!(
+                dot(palette.success.base.color).background,
+                Some(palette.success.base.color.into())
+            );
+            assert!(swatch(id.series()).background.is_some());
+            assert!(pane_gaps(&theme).background.is_some());
+            assert_eq!(panes(&theme).picked_split.color, palette.primary.base.color);
+            assert_eq!(meter(&theme, id.series()).bar, id.series().into());
+            for style in [
+                muted_text,
+                faint_text,
+                success_text,
+                warning_text,
+                danger_text,
+            ] {
+                assert!(style(&theme).color.is_some(), "{id}");
+            }
             for style in [
                 app,
                 chrome_panel,
@@ -789,6 +1094,80 @@ mod tests {
                 assert!(style(&theme).background.is_some(), "{id}");
             }
         }
+    }
+
+    /// Every button role keeps its label readable in every state of every
+    /// theme: enabled labels at 4.5:1 (WCAG AA), disabled ones at 3:1.
+    #[test]
+    fn button_labels_are_readable() {
+        use button::Status;
+        for id in ThemeId::ALL {
+            let theme = id.to_theme();
+            let mut styles: Vec<(String, button::Style, Status)> = Vec::new();
+            for status in [
+                Status::Active,
+                Status::Hovered,
+                Status::Pressed,
+                Status::Disabled,
+            ] {
+                for (role, style) in ROLES {
+                    styles.push((role.to_string(), style(&theme, status), status));
+                }
+                for selected in [false, true] {
+                    styles.push((
+                        format!("list item (selected: {selected})"),
+                        list_item(selected)(&theme, status),
+                        status,
+                    ));
+                }
+            }
+            for (role, style, status) in styles {
+                let minimum = if status == Status::Disabled { 3.0 } else { 4.5 };
+                let ratio = contrast(style.text_color, backdrop_of(&style, &theme));
+                assert!(
+                    ratio >= minimum,
+                    "{id} {role} {status:?}: contrast {ratio:.2}"
+                );
+            }
+            // Over the chrome panels most buttons sit on, too.
+            let chrome = chrome(&theme);
+            let disabled = secondary_button(&theme, Status::Disabled);
+            assert!(contrast(disabled.text_color, chrome) >= 3.0, "{id}");
+        }
+    }
+
+    #[test]
+    fn filled_labels_fall_back_to_black_or_white() {
+        let readable = palette::Pair::new(color!(0x1b1b1d), color!(0xe8e8e6));
+        assert_eq!(label_on(readable), readable.text);
+        let dark = palette::Pair {
+            color: color!(0x303030),
+            text: color!(0x404040),
+        };
+        assert_eq!(label_on(dark), Color::WHITE);
+        let light = palette::Pair {
+            color: color!(0xd0d0d0),
+            text: color!(0xc0c0c0),
+        };
+        assert_eq!(label_on(light), Color::BLACK);
+    }
+
+    #[test]
+    fn button_sizes_share_padding_and_text() {
+        for size in [ButtonSize::Regular, ButtonSize::Compact, ButtonSize::Mini] {
+            let padding = size.padding();
+            assert_eq!(padding.top, padding.bottom);
+            assert!(padding.left > padding.top, "{size:?} is wider than tall");
+            assert!(size.text() >= 11.0);
+        }
+        assert!(ButtonSize::Regular.text() > ButtonSize::Compact.text());
+        assert!(ButtonSize::Compact.text() > ButtonSize::Mini.text());
+        assert_eq!(
+            BOLD.family,
+            Font::DEFAULT.family,
+            "headings stay in the UI face"
+        );
+        assert_eq!(BOLD.weight, font::Weight::Bold);
     }
 
     #[test]

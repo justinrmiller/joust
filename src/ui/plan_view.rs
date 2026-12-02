@@ -10,7 +10,7 @@ use iced::alignment;
 use iced::mouse::{self, Cursor, ScrollDelta};
 use iced::widget::canvas::{self, Action, Event, Frame, Geometry, Path, Stroke, Text};
 use iced::widget::text::Alignment;
-use iced::{Font, Pixels, Point, Rectangle, Renderer, Size, Theme, Vector, font, keyboard};
+use iced::{Font, Pixels, Point, Rectangle, Renderer, Size, Theme, Vector, keyboard};
 
 use crate::app::Message;
 use crate::db::plan::PlanNode;
@@ -235,10 +235,7 @@ impl canvas::Program<Message> for PlanDiagram<'_> {
 
         let placed = layout(self.root);
         let max_elapsed = self.root.max_elapsed().as_secs_f64();
-        let bold = Font {
-            weight: font::Weight::Semibold,
-            ..Font::DEFAULT
-        };
+        let bold = theme::BOLD;
 
         frame.with_save(|frame| {
             frame.translate(offset);

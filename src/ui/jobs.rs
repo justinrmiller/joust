@@ -8,11 +8,13 @@ use iced::widget::{
 use iced::{Alignment, Color, Element, Fill, Font, Theme};
 
 use super::function::utc_minute;
-use super::{BOLD, faint, muted, section_label, thin_scrollbar, with_tooltip};
+use super::{
+    BOLD, faint, heading, muted, section_label, text_button, thin_scrollbar, with_tooltip,
+};
 use crate::app::{App, JobFilter, JobsView, MAX_LISTED_JOBS, Message, now_millis};
 use crate::db::remote::{JobAction, JobDetail, JobRow};
 use crate::results::thousands;
-use crate::theme;
+use crate::theme::{self, ButtonSize};
 
 /// Width of the filter rail and of the detail panel.
 const RAIL_WIDTH: f32 = 170.0;
@@ -80,15 +82,14 @@ fn job_list(jobs: &JobsView, now: i64) -> Element<'_, Message> {
         .padding([6, 10])
         .size(13)
         .style(theme::input);
-    let refresh = button(
-        text(if jobs.loading {
+    let refresh = text_button(
+        if jobs.loading {
             "Refreshing…"
         } else {
             "Refresh"
-        })
-        .size(12),
+        },
+        ButtonSize::Regular,
     )
-    .padding([6, 12])
     .on_press_maybe((!jobs.loading).then_some(Message::RefreshJobs))
     .style(theme::secondary_button);
     let toolbar = row![search, refresh].spacing(8).align_y(Alignment::Center);
@@ -224,14 +225,7 @@ fn progress_of(job: &JobRow) -> Option<Element<'_, Message>> {
 }
 
 fn bar_style(theme: &Theme) -> progress_bar::Style {
-    progress_bar::Style {
-        background: theme::divider(theme).into(),
-        bar: theme.extended_palette().primary.base.color.into(),
-        border: iced::Border {
-            radius: 3.0.into(),
-            ..iced::Border::default()
-        },
-    }
+    theme::meter(theme, theme.extended_palette().primary.base.color)
 }
 
 /// `2/4 workers` while the job runs.
@@ -272,22 +266,14 @@ fn state_pill(job: &JobRow) -> Element<'_, Message> {
     let kind = state_kind(&job.state, job.paused);
     container(
         row![
-            container(Space::new().width(7).height(7)).style(move |theme: &Theme| {
-                container::Style {
-                    background: Some(state_color(theme, kind).into()),
-                    border: iced::Border {
-                        radius: 4.0.into(),
-                        ..iced::Border::default()
-                    },
-                    ..container::Style::default()
-                }
-            }),
+            container(Space::new().width(7).height(7))
+                .style(move |theme: &Theme| theme::dot(state_color(theme, kind))),
             text(label).size(11),
         ]
         .spacing(5)
         .align_y(Alignment::Center),
     )
-    .padding([1, 7])
+    .padding([1, 6])
     .style(theme::badge)
     .into()
 }
@@ -332,15 +318,12 @@ fn detail<'a>(
     job: Option<&'a JobRow>,
     now: i64,
 ) -> Element<'a, Message> {
-    let mut header = row![text("Job").size(15).font(BOLD)]
-        .spacing(8)
-        .align_y(Alignment::Center);
+    let mut header = row![heading("Job")].spacing(8).align_y(Alignment::Center);
     if let Some(job) = job {
         header = header.push(state_pill(job));
     }
     let header = header.push(Space::new().width(Fill)).push(
-        button(text("Close").size(12))
-            .padding([4, 10])
+        text_button("Close", ButtonSize::Compact)
             .on_press(Message::CloseJob)
             .style(theme::secondary_button),
     );
@@ -426,29 +409,26 @@ fn actions<'a>(jobs: &'a JobsView, job: &'a JobRow) -> Option<Element<'a, Messag
     }
     let id = || job.job_id.clone();
     let toggle = if job.paused {
-        button(text("Resume").size(12))
-            .padding([5, 12])
+        text_button("Resume", ButtonSize::Compact)
             .on_press(Message::RunJobAction(id(), JobAction::Resume))
             .style(theme::secondary_button)
     } else {
-        button(text("Pause").size(12))
-            .padding([5, 12])
+        text_button("Pause", ButtonSize::Compact)
             .on_press(Message::RunJobAction(id(), JobAction::Pause))
             .style(theme::secondary_button)
     };
     let confirming = jobs.confirm_cancel.as_deref() == Some(job.job_id.as_str());
-    let cancel = button(
-        text(if confirming {
+    let cancel = text_button(
+        if confirming {
             "Confirm cancel"
         } else {
             "Cancel…"
-        })
-        .size(12),
+        },
+        ButtonSize::Compact,
     )
-    .padding([5, 12])
     .on_press(Message::RunJobAction(id(), JobAction::Cancel))
     .style(if confirming {
-        danger_button
+        theme::danger_button
     } else {
         theme::secondary_button
     });
@@ -462,25 +442,6 @@ fn actions<'a>(jobs: &'a JobsView, job: &'a JobRow) -> Option<Element<'a, Messag
         actions = actions.push(faint("Work in progress is discarded.").size(11));
     }
     Some(actions.into())
-}
-
-fn danger_button(theme: &Theme, status: button::Status) -> button::Style {
-    let danger = theme.extended_palette().danger;
-    button::Style {
-        background: Some(
-            match status {
-                button::Status::Hovered | button::Status::Pressed => danger.strong.color,
-                _ => danger.base.color,
-            }
-            .into(),
-        ),
-        text_color: danger.base.text,
-        border: iced::Border {
-            radius: 5.0.into(),
-            ..iced::Border::default()
-        },
-        ..button::Style::default()
-    }
 }
 
 /// What the jobs list knows about a job.

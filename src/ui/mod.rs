@@ -15,7 +15,7 @@ use iced::widget::{
     Space, button, canvas as canvas_widget, center, checkbox, column, container, hover, pane_grid,
     pick_list, row, scrollable, stack, text, text_editor, tooltip,
 };
-use iced::{Alignment, Element, Fill, Font, Length, Shrink, Theme, font, keyboard};
+use iced::{Alignment, Element, Fill, Font, Length, Shrink, Theme, keyboard};
 
 use crate::app::{
     App, JobFilter, Message, PaneKind, PlanMode, ResultTab, RowLimit, SAMPLE_EXAMPLES, Screen,
@@ -27,13 +27,8 @@ use crate::db::{Computed, Database, IndexKind, TableInfo, TableKind, quote_ident
 use crate::highlight::{self, SqlHighlighter};
 use crate::media::MediaKind;
 use crate::results::{human_bytes, human_duration, thousands, type_label};
-use crate::theme::{self, ThemeId};
+use crate::theme::{self, BOLD, ButtonSize, ThemeId};
 use chart::{ChartKind, ColumnChoice};
-
-const BOLD: Font = Font {
-    weight: font::Weight::Semibold,
-    ..Font::DEFAULT
-};
 
 /// Root view.
 pub fn view(app: &App) -> Element<'_, Message> {
@@ -72,32 +67,12 @@ fn workspace(app: &App) -> Element<'_, Message> {
     })
     .on_resize(8, Message::PaneResized)
     .spacing(1)
-    .style(|theme: &Theme| {
-        let accent = theme.extended_palette().primary.base.color;
-        pane_grid::Style {
-            hovered_region: pane_grid::Highlight {
-                background: theme::hover(theme).into(),
-                border: iced::Border::default(),
-            },
-            picked_split: pane_grid::Line {
-                color: accent,
-                width: 2.0,
-            },
-            hovered_split: pane_grid::Line {
-                color: accent,
-                width: 2.0,
-            },
-        }
-    });
+    .style(theme::panes);
 
     container(panes)
         .width(Fill)
         .height(Fill)
-        .style(|theme: &Theme| container::Style {
-            // The 1px pane spacing shows this colour as dividers.
-            background: Some(theme::divider(theme).into()),
-            ..container::Style::default()
-        })
+        .style(theme::pane_gaps)
         .into()
 }
 
@@ -108,19 +83,71 @@ pub(crate) fn hairline<'a>() -> Element<'a, Message> {
 }
 
 fn muted<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
-    text(content).style(|theme: &Theme| text::Style {
-        color: Some(theme::muted(theme)),
-    })
+    text(content).style(theme::muted_text)
 }
 
 fn faint<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
-    text(content).style(|theme: &Theme| text::Style {
-        color: Some(theme::faint(theme)),
-    })
+    text(content).style(theme::faint_text)
 }
 
 fn section_label<'a>(label: &'a str) -> Element<'a, Message> {
     muted(label.to_uppercase()).size(11).font(BOLD).into()
+}
+
+/// The title of an empty-state card.
+fn title<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
+    text(content).size(theme::TITLE_SIZE).font(BOLD)
+}
+
+/// A dialog, screen or panel heading.
+fn heading<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
+    text(content).size(theme::HEADING_SIZE).font(BOLD)
+}
+
+/// A text button of `size`; its role comes from `.style(theme::…_button)`.
+fn text_button<'a>(
+    label: impl text::IntoFragment<'a>,
+    size: ButtonSize,
+) -> button::Button<'a, Message> {
+    button(text(label).size(size.text())).padding(size.padding())
+}
+
+/// A pick list of `size`, outlined like the buttons beside it.
+fn picker<'a, T, L, V>(
+    options: L,
+    selected: Option<V>,
+    on_select: impl Fn(T) -> Message + 'a,
+    size: ButtonSize,
+) -> pick_list::PickList<'a, T, L, V, Message>
+where
+    T: ToString + PartialEq + Clone + 'a,
+    L: std::borrow::Borrow<[T]> + 'a,
+    V: std::borrow::Borrow<T> + 'a,
+{
+    pick_list(options, selected, on_select)
+        .text_size(size.text())
+        .padding(size.padding())
+        .style(theme::picker)
+        .menu_style(theme::menu)
+}
+
+/// A tab header with the accent underline when `active`.
+fn tab<'a>(
+    label: impl text::IntoFragment<'a>,
+    active: bool,
+    on_press: Message,
+) -> Element<'a, Message> {
+    column![
+        button(text(label).size(13))
+            .padding([5, 12])
+            .on_press(on_press)
+            .style(theme::tab(active)),
+        container(Space::new().width(Fill).height(2))
+            .width(Fill)
+            .style(theme::tab_indicator(active)),
+    ]
+    .width(Shrink)
+    .into()
 }
 
 fn with_tooltip<'a>(
@@ -146,23 +173,23 @@ fn top_bar(app: &App) -> Element<'_, Message> {
     let wordmark = text("joust").size(18).font(BOLD);
     let busy = app.busy.is_some();
     let open = with_tooltip(
-        button(text("Open…").size(13))
-            .padding([6, 12])
+        text_button("Open…", ButtonSize::Regular)
             .on_press_maybe((!busy).then_some(Message::OpenConnectDialog))
             .style(theme::secondary_button),
         "Open a LanceDB directory, or connect to a LanceDB Enterprise server",
     );
     let import = with_tooltip(
-        button(text("Import media…").size(13))
-            .padding([6, 12])
+        text_button("Import media…", ButtonSize::Regular)
             .on_press_maybe((!busy && app.database.is_some()).then_some(Message::ImportMedia))
             .style(theme::secondary_button),
         "Load a folder of images, audio, video or PDFs into a new table",
     );
-    let theme_picker = pick_list(ThemeId::ALL, Some(app.theme_id()), Message::SelectTheme)
-        .text_size(13)
-        .padding([6, 10])
-        .style(theme::picker);
+    let theme_picker = picker(
+        ThemeId::ALL,
+        Some(app.theme_id()),
+        Message::SelectTheme,
+        ButtonSize::Regular,
+    );
 
     container(
         row![
@@ -197,17 +224,19 @@ fn database_picker(app: &App) -> Element<'_, Message> {
     };
     let databases = &remote.capabilities().databases;
     let current = remote.target().database.clone();
-    let picker: Element<'_, Message> = if databases.is_empty() {
+    let switcher: Element<'_, Message> = if databases.is_empty() {
         text(current).size(13).into()
     } else {
-        pick_list(databases.clone(), Some(current), Message::SwitchDatabase)
-            .text_size(13)
-            .padding([5, 10])
-            .width(DATABASE_PICKER_WIDTH)
-            .style(theme::picker)
-            .into()
+        picker(
+            databases.clone(),
+            Some(current),
+            Message::SwitchDatabase,
+            ButtonSize::Regular,
+        )
+        .width(DATABASE_PICKER_WIDTH)
+        .into()
     };
-    row![muted("Database").size(12), picker]
+    row![muted("Database").size(12), switcher]
         .spacing(6)
         .align_y(Alignment::Center)
         .into()
@@ -225,8 +254,7 @@ fn screen_switch(app: &App) -> Element<'_, Message> {
         "Jobs".to_string()
     };
     let tab = |label: String, screen: Screen| {
-        button(text(label).size(13))
-            .padding([5, 10])
+        text_button(label, ButtonSize::Regular)
             .on_press(Message::ShowScreen(screen))
             .style(theme::list_item(app.screen == screen))
     };
@@ -338,19 +366,11 @@ fn status_dot<'a>(kind: DotKind) -> Element<'a, Message> {
     container(Space::new().width(8).height(8))
         .style(move |theme: &Theme| {
             let palette = theme.extended_palette();
-            let color = match kind {
+            theme::dot(match kind {
                 DotKind::Ok => palette.success.base.color,
                 DotKind::Busy => palette.warning.base.color,
                 DotKind::Idle => theme::faint(theme),
-            };
-            container::Style {
-                background: Some(color.into()),
-                border: iced::Border {
-                    radius: 4.0.into(),
-                    ..iced::Border::default()
-                },
-                ..container::Style::default()
-            }
+            })
         })
         .into()
 }
@@ -553,8 +573,7 @@ fn table_entry<'a>(app: &'a App, table: &'a TableInfo) -> Element<'a, Message> {
         .is_some_and(|remote| remote.capabilities().sql());
     if server_sql && table.kind == TableKind::MaterializedView {
         actions = actions.push(with_tooltip(
-            button(text("Refresh").size(11))
-                .padding([2, 8])
+            text_button("Refresh", ButtonSize::Mini)
                 .on_press(Message::RefreshMaterializedView(table.table_ref()))
                 .style(theme::secondary_button),
             "Runs REFRESH MATERIALIZED VIEW (a server job)",
@@ -562,16 +581,14 @@ fn table_entry<'a>(app: &'a App, table: &'a TableInfo) -> Element<'a, Message> {
     }
     if server_sql && table.kind != TableKind::View {
         actions = actions.push(with_tooltip(
-            button(text("+ Column").size(11))
-                .padding([2, 8])
+            text_button("+ Column", ButtonSize::Mini)
                 .on_press(Message::ComputedColumnTemplate(table.table_ref()))
                 .style(theme::secondary_button),
             "Add a computed column (opens a template in the editor)",
         ));
     }
     actions = actions.push(
-        button(text("Preview").size(11))
-            .padding([2, 8])
+        text_button("Preview", ButtonSize::Mini)
             .on_press(Message::PreviewTable(table.table_ref()))
             .style(theme::secondary_button),
     );
@@ -655,8 +672,7 @@ fn table_entry<'a>(app: &'a App, table: &'a TableInfo) -> Element<'a, Message> {
                 ("+ index", IndexKind::Auto, "Build a scalar (B-tree) index")
             };
             let action = with_tooltip(
-                button(text(label).size(10))
-                    .padding([1, 6])
+                text_button(label, ButtonSize::Mini)
                     .on_press(Message::CreateIndex(
                         table.table_ref(),
                         column.name.clone(),
@@ -711,8 +727,7 @@ fn column_freshness<'a>(
                 .size(10),
                 Space::new().width(Fill),
                 with_tooltip(
-                    button(text("Refresh").size(10))
-                        .padding([1, 6])
+                    text_button("Refresh", ButtonSize::Mini)
                         .on_press(Message::RefreshColumn(
                             table.table_ref(),
                             column.to_string()
@@ -721,8 +736,7 @@ fn column_freshness<'a>(
                     "Runs REFRESH COLUMN (a server job)",
                 ),
                 with_tooltip(
-                    button(text("Errors").size(10))
-                        .padding([1, 6])
+                    text_button("Errors", ButtonSize::Mini)
                         .on_press(Message::ShowColumnErrors(table.table_ref()))
                         .style(theme::secondary_button),
                     "Runs SHOW ERRORS: rows the Function failed on",
@@ -752,8 +766,7 @@ fn functions_section(app: &App) -> Element<'_, Message> {
             section_label("Functions"),
             Space::new().width(Fill),
             with_tooltip(
-                button(text("+ New").size(11))
-                    .padding([1, 8])
+                text_button("+ New", ButtonSize::Mini)
                     .on_press(Message::NewFunctionTemplate)
                     .style(theme::secondary_button),
                 "Opens a CREATE FUNCTION template in the editor",
@@ -817,15 +830,13 @@ pub(crate) fn thin_scrollbar() -> scrollable::Direction {
 
 fn editor_pane(app: &App) -> Element<'_, Message> {
     let run_or_cancel: Element<'_, Message> = if app.running.is_some() {
-        button(text("■  Cancel").size(13).font(BOLD))
-            .padding([6, 14])
+        text_button("■  Cancel", ButtonSize::Regular)
             .on_press(Message::Cancel)
             .style(theme::secondary_button)
             .into()
     } else {
         with_tooltip(
-            button(text("▶  Run").size(13).font(BOLD))
-                .padding([6, 14])
+            text_button("▶  Run", ButtonSize::Regular)
                 .on_press_maybe(app.database.as_ref().map(|_| Message::Run))
                 .style(theme::primary_button),
             "Run the editor, or just the selection (Ctrl+Enter)",
@@ -842,7 +853,7 @@ fn editor_pane(app: &App) -> Element<'_, Message> {
         Some(remote) if remote.capabilities().sql() => row![
             with_tooltip(
                 container(text("Runs on the server").size(11))
-                    .padding([2, 8])
+                    .padding([1, 6])
                     .style(theme::accent_badge),
                 "SQL runs on the LanceDB Enterprise server, one statement per request",
             ),
@@ -860,7 +871,7 @@ fn editor_pane(app: &App) -> Element<'_, Message> {
         .into(),
         Some(_) => with_tooltip(
             container(text("SQL unavailable").size(11))
-                .padding([2, 8])
+                .padding([1, 6])
                 .style(theme::badge),
             "The server's SQL endpoint is unreachable; browsing and previews still work",
         ),
@@ -872,10 +883,12 @@ fn editor_pane(app: &App) -> Element<'_, Message> {
         faint(hint).size(12),
         server,
         Space::new().width(Fill),
-        pick_list(RowLimit::ALL, Some(app.row_limit()), Message::SetRowLimit)
-            .text_size(12)
-            .padding([4, 8])
-            .style(theme::picker),
+        picker(
+            RowLimit::ALL,
+            Some(app.row_limit()),
+            Message::SetRowLimit,
+            ButtonSize::Regular
+        ),
     ]
     .spacing(12)
     .align_y(Alignment::Center);
@@ -965,8 +978,7 @@ fn results_pane(app: &App) -> Element<'_, Message> {
             }
             if let Some(next) = &outcome.continuation {
                 parts = parts.push(with_tooltip(
-                    button(text("Next page").size(12))
-                        .padding([4, 10])
+                    text_button("Next page", ButtonSize::Compact)
                         .on_press(Message::RunExample(next.clone()))
                         .style(theme::secondary_button),
                     "The server returned one page; run the statement for the next",
@@ -974,16 +986,14 @@ fn results_pane(app: &App) -> Element<'_, Message> {
             }
             if let Some(job_id) = job_in_result(app, table) {
                 parts = parts.push(with_tooltip(
-                    button(text("Open job").size(12))
-                        .padding([4, 10])
+                    text_button("Open job", ButtonSize::Compact)
                         .on_press(Message::OpenJob(job_id))
                         .style(theme::secondary_button),
                     "Shows this job's progress, timeline and events on the Jobs screen",
                 ));
             }
             parts = parts.push(
-                button(text("Export CSV").size(12))
-                    .padding([4, 10])
+                text_button("Export CSV", ButtonSize::Compact)
                     .on_press(Message::ExportCsv)
                     .style(theme::secondary_button),
             );
@@ -1054,25 +1064,10 @@ fn job_in_result(app: &App, table: &crate::results::ResultTable) -> Option<Strin
 
 fn tab_button<'a>(
     label: impl text::IntoFragment<'a>,
-    tab: ResultTab,
+    result_tab: ResultTab,
     current: ResultTab,
 ) -> Element<'a, Message> {
-    let active = tab == current;
-    column![
-        button(
-            text(label)
-                .size(13)
-                .font(if active { BOLD } else { Font::DEFAULT })
-        )
-        .padding([5, 12])
-        .on_press(Message::SelectTab(tab))
-        .style(theme::tab(active)),
-        container(Space::new().width(Fill).height(2))
-            .width(Fill)
-            .style(theme::tab_indicator(active)),
-    ]
-    .width(Shrink)
-    .into()
+    tab(label, result_tab == current, Message::SelectTab(result_tab))
 }
 
 fn banners(app: &App) -> Option<Element<'_, Message>> {
@@ -1113,23 +1108,20 @@ fn banners(app: &App) -> Option<Element<'_, Message>> {
 
 fn welcome(app: &App) -> Element<'_, Message> {
     let mut card = column![
-        text("Open a LanceDB database").size(22).font(BOLD),
+        title("Open a LanceDB database"),
         muted("Browse for a LanceDB directory, use Open… for a path or a LanceDB Enterprise server, or start with the sample database (movies with vector embeddings and poster images, 50k analytics events, and short video trailers when ffmpeg is installed).").size(14),
         row![
-            button(text("Create sample database").size(14).font(BOLD))
-                .padding([8, 16])
+            text_button("Create sample database", ButtonSize::Regular)
                 .on_press_maybe(app.busy.is_none().then_some(Message::OpenSample))
                 .style(theme::primary_button),
-            button(text("Browse…").size(14))
-                .padding([8, 16])
+            text_button("Browse…", ButtonSize::Regular)
                 .on_press_maybe(app.busy.is_none().then_some(Message::BrowseDatabase))
                 .style(theme::secondary_button),
-            button(text("Open…").size(14))
-                .padding([8, 16])
+            text_button("Open…", ButtonSize::Regular)
                 .on_press_maybe(app.busy.is_none().then_some(Message::OpenConnectDialog))
                 .style(theme::secondary_button),
         ]
-        .spacing(10),
+        .spacing(8),
     ]
     .spacing(14)
     .max_width(560);
@@ -1157,7 +1149,7 @@ fn examples(app: &App) -> Element<'_, Message> {
         .all(|name| app.catalog.iter().any(|t| t.name == *name));
 
     let mut list = column![
-        text("Ready").size(20).font(BOLD),
+        title("Ready"),
         muted("Write SQL above and press Ctrl+Enter. Click a table in the sidebar to expand it, a column name to insert it, or Preview to peek at rows.").size(14),
     ]
     .spacing(10)
@@ -1188,8 +1180,7 @@ fn examples(app: &App) -> Element<'_, Message> {
         }
     } else if let Some(first) = app.catalog.first() {
         list = list.push(
-            button(text(format!("Preview {}", first.name)).size(14))
-                .padding([8, 14])
+            text_button(format!("Preview {}", first.name), ButtonSize::Regular)
                 .on_press(Message::PreviewTable(first.table_ref()))
                 .style(theme::primary_button),
         );
@@ -1206,10 +1197,9 @@ fn running_placeholder(app: &App) -> Option<Element<'_, Message>> {
     Some(
         center(
             column![
-                text("Running query…").size(16).font(BOLD),
+                heading("Running query…"),
                 muted(human_duration(elapsed)).size(13),
-                button(text("Cancel").size(13))
-                    .padding([6, 14])
+                text_button("Cancel", ButtonSize::Regular)
                     .on_press(Message::Cancel)
                     .style(theme::secondary_button),
             ]
@@ -1260,23 +1250,21 @@ pub(crate) fn inspector(app: &App) -> Option<Element<'_, Message>> {
     let is_video = preview.is_some_and(|p| p.kind == Some(MediaKind::Video));
 
     let mut actions = row![
-        button(text("Copy").size(12))
-            .padding([4, 10])
+        text_button("Copy", ButtonSize::Compact)
             .on_press(Message::CopyCell)
             .style(theme::secondary_button),
     ]
     .spacing(6);
     if preview.is_some_and(|p| p.frames.len() > 1) {
         actions = actions.push(with_tooltip(
-            button(
-                text(if app.playing {
+            text_button(
+                if app.playing {
                     "❚❚ Pause"
                 } else {
                     "▶ Play"
-                })
-                .size(12),
+                },
+                ButtonSize::Compact,
             )
-            .padding([4, 10])
             .on_press(Message::TogglePlayback)
             .style(theme::secondary_button),
             "Flip through the filmstrip (no audio; use Open for real playback)",
@@ -1284,8 +1272,7 @@ pub(crate) fn inspector(app: &App) -> Option<Element<'_, Message>> {
     }
     if media.is_some() {
         actions = actions.push(with_tooltip(
-            button(text("Open").size(12))
-                .padding([4, 10])
+            text_button("Open", ButtonSize::Compact)
                 .on_press(Message::OpenExternally)
                 .style(theme::secondary_button),
             "Open in the default app (e.g. your video player)",
@@ -1293,8 +1280,7 @@ pub(crate) fn inspector(app: &App) -> Option<Element<'_, Message>> {
     }
     if media.is_some_and(|m| m.source == gallery::Source::Bytes) {
         actions = actions.push(with_tooltip(
-            button(text("Save as…").size(12))
-                .padding([4, 10])
+            text_button("Save as…", ButtonSize::Compact)
                 .on_press(Message::SaveCell)
                 .style(theme::secondary_button),
             "Write these bytes to a file",
@@ -1302,8 +1288,7 @@ pub(crate) fn inspector(app: &App) -> Option<Element<'_, Message>> {
     }
     if app.similar_target().is_some() {
         actions = actions.push(with_tooltip(
-            button(text("Find similar").size(12).font(BOLD))
-                .padding([4, 10])
+            text_button("Find similar", ButtonSize::Compact)
                 .on_press(Message::FindSimilar)
                 .style(theme::primary_button),
             "Run vector_search() with this vector",
@@ -1316,8 +1301,7 @@ pub(crate) fn inspector(app: &App) -> Option<Element<'_, Message>> {
             "Find similar images"
         };
         actions = actions.push(with_tooltip(
-            button(text(label).size(12).font(BOLD))
-                .padding([4, 10])
+            text_button(label, ButtonSize::Compact)
                 .on_press(Message::FindSimilarImages)
                 .style(theme::primary_button),
             "vector_search() on the picture's colour vector",
@@ -1539,14 +1523,9 @@ fn plan_text(plan: &str) -> Element<'_, Message> {
 }
 
 fn mode_button<'a>(label: &'a str, mode: PlanMode, current: PlanMode) -> Element<'a, Message> {
-    button(text(label).size(12))
-        .padding([4, 10])
+    text_button(label, ButtonSize::Compact)
         .on_press(Message::SetPlanMode(mode))
-        .style(if mode == current {
-            theme::primary_button
-        } else {
-            theme::secondary_button
-        })
+        .style(theme::list_item(mode == current))
         .into()
 }
 
@@ -1576,28 +1555,24 @@ fn chart_tab(app: &App) -> Element<'_, Message> {
 
     let mut controls = row![
         muted("Chart").size(12),
-        pick_list(
+        picker(
             ChartKind::ALL,
             Some(app.chart_spec.kind),
-            Message::SetChartKind
-        )
-        .text_size(12)
-        .padding([4, 8])
-        .style(theme::picker),
+            Message::SetChartKind,
+            ButtonSize::Compact
+        ),
     ]
     .spacing(8)
     .align_y(Alignment::Center);
     if app.chart_spec.kind.uses_x() {
         controls = controls.push(muted("X").size(12)).push(
-            pick_list(
+            picker(
                 choices.clone(),
                 selected(app.chart_spec.x),
                 Message::SetChartX,
+                ButtonSize::Compact,
             )
-            .placeholder("column")
-            .text_size(12)
-            .padding([4, 8])
-            .style(theme::picker),
+            .placeholder("column"),
         );
     }
     controls = controls
@@ -1610,11 +1585,13 @@ fn chart_tab(app: &App) -> Element<'_, Message> {
             .size(12),
         )
         .push(
-            pick_list(numeric, selected(app.chart_spec.y), Message::SetChartY)
-                .placeholder("numeric column")
-                .text_size(12)
-                .padding([4, 8])
-                .style(theme::picker),
+            picker(
+                numeric,
+                selected(app.chart_spec.y),
+                Message::SetChartY,
+                ButtonSize::Compact,
+            )
+            .placeholder("numeric column"),
         );
 
     let body: Element<'_, Message> = match &app.chart {
@@ -1817,6 +1794,27 @@ mod tests {
         render_hovering(&app, "Create sample database");
         render_hovering(&app, "Open…");
         render_hovering(&app, "✕");
+        {
+            // The theme pick list (right of its label), open: its menu is
+            // styled like the picker; its first entry is Joust Light.
+            let mut ui = window(&app);
+            let label = ui.find("Theme").expect("the theme label").bounds();
+            let picker = Point::new(label.x + label.width + 40.0, label.center_y());
+            let item = Point::new(picker.x, picker.y + 30.0);
+            for at in [picker, item] {
+                ui.point_at(at);
+                let _ = ui.simulate([
+                    crate::test_support::moved(at.x, at.y),
+                    crate::test_support::press(),
+                    crate::test_support::release(),
+                ]);
+                ui.snapshot(&app.theme()).expect("snapshot renders");
+            }
+            assert!(matches!(
+                &ui.into_messages().collect::<Vec<_>>()[..],
+                [Message::SelectTheme(ThemeId::JoustLight)]
+            ));
+        }
         app.busy = Some("Opening /data…".into());
         assert!(shows(&app, "Opening /data…"));
         assert!(click(&app, "Create sample database").is_empty(), "busy");
@@ -2845,5 +2843,73 @@ mod tests {
         assert!(!shows(&app, "Open job"), "jobs live on servers");
         send(&mut app, Message::ShowScreen(Screen::Jobs));
         assert_eq!(app.screen, Screen::Workspace);
+    }
+
+    /// Writes PNGs of the main screens in every theme to
+    /// `target/screenshots/<theme>/`, for checking theming by eye:
+    /// `cargo test screenshots -- --ignored`.
+    #[test]
+    #[ignore = "writes PNG files; run on demand"]
+    fn screenshots() {
+        use crate::app::Screen;
+
+        // iced_test swaps `Font::DEFAULT` for its bundled Fira Sans;
+        // cosmic-text resolves the default sans-serif family by this name,
+        // so naming it draws text as the app does on this machine.
+        let settings = iced::Settings {
+            default_font: Font::with_name("Open Sans"),
+            ..iced::Settings::default()
+        };
+        let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/screenshots");
+        let _ = std::fs::remove_dir_all(&out);
+        let shoot = |app: &mut App, name: &str| {
+            for theme in ThemeId::ALL {
+                send(app, Message::SelectTheme(theme));
+                let path = out
+                    .join(theme.name().replace(' ', "-").to_lowercase())
+                    .join(name);
+                Simulator::with_size(settings.clone(), (1280.0, 800.0), view(app))
+                    .snapshot(&app.theme())
+                    .expect("snapshot renders")
+                    .matches_image(path)
+                    .expect("screenshot written");
+            }
+        };
+
+        let mut app = app();
+        app.settings.remember_database("/data/films.lancedb");
+        shoot(&mut app, "1-welcome");
+        send(&mut app, Message::OpenConnectDialog);
+        shoot(&mut app, "2-open-local");
+        send(
+            &mut app,
+            Message::SelectOpenTab(crate::enterprise::dialog::OpenTab::Enterprise),
+        );
+        shoot(&mut app, "3-open-enterprise");
+
+        let (_dir, path) = sample_path();
+        let mut app = opened(&path);
+        app.expanded = app
+            .catalog
+            .iter()
+            .filter(|table| table.name == "movies")
+            .map(TableInfo::key)
+            .collect();
+        shoot(&mut app, "4-ready");
+        run(
+            &mut app,
+            "SELECT id, title, genre, year, vector FROM movies ORDER BY id",
+        );
+        send(&mut app, Message::SelectCell(0, 4));
+        shoot(&mut app, "5-results");
+        send(&mut app, Message::SelectTab(ResultTab::Plan));
+        shoot(&mut app, "6-plan");
+
+        let mut app = crate::test_support::app();
+        app.screen = Screen::Jobs;
+        app.jobs.jobs = Some(Ok(sample_jobs()));
+        app.jobs.selected = Some("j1-running".into());
+        app.jobs.confirm_cancel = Some("j1-running".into());
+        shoot(&mut app, "7-jobs");
     }
 }
