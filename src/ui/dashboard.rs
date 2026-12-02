@@ -6,7 +6,7 @@ use iced::{Alignment, Element, Fill, Font, Length, Theme};
 
 use super::function::utc_minute;
 use super::series_chart::{StackedBars, series_color};
-use super::{BOLD, faint, muted, thin_scrollbar, with_tooltip};
+use super::{BOLD, faint, heading, muted, text_button, thin_scrollbar, with_tooltip};
 use crate::app::{App, Message};
 use crate::db::TableKind;
 use crate::db::remote::MAX_HEALTH_TABLES;
@@ -14,7 +14,7 @@ use crate::enterprise::dashboard::{
     Bars, Range, TILES, Tile, TileContent, TileId, TileView, tile_error, tile_sql,
 };
 use crate::results::ResultTable;
-use crate::theme;
+use crate::theme::{self, ButtonSize};
 
 /// Heights of a headline tile and of a chart or table tile.
 const KPI_HEIGHT: f32 = 112.0;
@@ -27,8 +27,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
     let mut ranges = row![].spacing(2);
     for range in Range::ALL {
         ranges = ranges.push(
-            button(text(range.to_string()).size(12))
-                .padding([4, 10])
+            text_button(range.to_string(), ButtonSize::Compact)
                 .on_press(Message::SetDashboardRange(range))
                 .style(theme::list_item(dashboard.range == range)),
         );
@@ -38,13 +37,12 @@ pub fn view(app: &App) -> Element<'_, Message> {
         |at| format!("Updated {} · refreshes every minute", utc_minute(at)),
     );
     let header = row![
-        text("Dashboards").size(18).font(BOLD),
+        heading("Dashboards"),
         Space::new().width(8),
         ranges,
         Space::new().width(Fill),
         faint(updated).size(11),
-        button(text("Refresh").size(12))
-            .padding([5, 12])
+        text_button("Refresh", ButtonSize::Compact)
             .on_press(Message::RefreshDashboard)
             .style(theme::secondary_button),
     ]
@@ -102,8 +100,7 @@ fn tile_card<'a>(app: &'a App, tile: &'a Tile, height: f32, dark: bool) -> Eleme
     };
     if let Some((message, tip)) = open {
         head = head.push(with_tooltip(
-            button(text("Open in editor").size(11))
-                .padding([2, 8])
+            text_button("Open in editor", ButtonSize::Mini)
                 .on_press(message)
                 .style(theme::ghost_button),
             tip,
@@ -192,16 +189,8 @@ fn legend(bars: &Bars, dark: bool) -> Element<'_, Message> {
         let total: f64 = bars.values[index].iter().sum();
         items = items.push(
             row![
-                container(Space::new().width(10).height(10)).style(move |_: &Theme| {
-                    container::Style {
-                        background: Some(color.into()),
-                        border: iced::Border {
-                            radius: 2.0.into(),
-                            ..iced::Border::default()
-                        },
-                        ..container::Style::default()
-                    }
-                }),
+                container(Space::new().width(10).height(10))
+                    .style(move |_: &Theme| theme::swatch(color)),
                 text(name.as_str()).size(11),
                 faint(format!("{} {}", super::chart::tick_label(total), bars.unit)).size(11),
             ]

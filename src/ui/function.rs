@@ -6,13 +6,14 @@ use iced::widget::{
 };
 use iced::{Alignment, Element, Fill, Font, Length};
 
-use super::{BOLD, faint, muted, section_label, thin_scrollbar, with_tooltip};
+use super::{
+    BOLD, faint, heading, muted, section_label, text_button, thin_scrollbar, with_tooltip,
+};
 use crate::app::{App, FunctionView, Message};
 use crate::db::remote::{FunctionDetail, FunctionInfo};
 use crate::highlight::{color_of, python};
 use crate::results::thousands;
-use crate::theme;
-use crate::theme::SyntaxColors;
+use crate::theme::{self, ButtonSize, SyntaxColors};
 
 /// Width of the versions and columns panel.
 const SIDE_WIDTH: f32 = 340.0;
@@ -34,7 +35,7 @@ pub fn view<'a>(app: &'a App, view: &'a FunctionView) -> Element<'a, Message> {
     };
 
     let mut header = row![
-        text(view.name.as_str()).size(18).font(BOLD),
+        heading(view.name.as_str()),
         container(text(format!("v{}", view.version)).size(11))
             .padding([1, 6])
             .style(theme::accent_badge),
@@ -54,22 +55,19 @@ pub fn view<'a>(app: &'a App, view: &'a FunctionView) -> Element<'a, Message> {
     let header = header
         .push(Space::new().width(Fill))
         .push(with_tooltip(
-            button(text("New version…").size(12))
-                .padding([5, 10])
+            text_button("New version…", ButtonSize::Compact)
                 .on_press_maybe(detail.map(|_| Message::EditFunctionTemplate))
                 .style(theme::primary_button),
             "Opens CREATE OR REPLACE FUNCTION with this source in the editor",
         ))
         .push(with_tooltip(
-            button(text("Drop…").size(12))
-                .padding([5, 10])
+            text_button("Drop…", ButtonSize::Compact)
                 .on_press(Message::DropFunctionTemplate)
                 .style(theme::secondary_button),
             "Opens DROP FUNCTION for this version in the editor (it does not run)",
         ))
         .push(
-            button(text("Close").size(12))
-                .padding([5, 10])
+            text_button("Close", ButtonSize::Compact)
                 .on_press(Message::CloseFunction)
                 .style(theme::secondary_button),
         );

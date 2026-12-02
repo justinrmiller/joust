@@ -4,10 +4,8 @@
 
 use std::collections::HashMap;
 
-use iced::widget::{
-    Space, button, center, column, container, image, pick_list, row, scrollable, stack, text,
-};
-use iced::{Alignment, ContentFit, Element, Fill, Font, Theme};
+use iced::widget::{Space, button, center, column, container, image, row, scrollable, stack, text};
+use iced::{Alignment, ContentFit, Element, Fill, Font};
 use lancedb::arrow::arrow_array::Array;
 use lancedb::arrow::arrow_schema::DataType;
 
@@ -15,7 +13,7 @@ use crate::app::{App, Message};
 use crate::av;
 use crate::media::{self, MediaKind, MediaValue};
 use crate::results::{ResultTable, binary_value, is_binary, thousands};
-use crate::theme;
+use crate::theme::{self, ButtonSize};
 use crate::ui::chart::ColumnChoice;
 use crate::ui::grid::truncate;
 
@@ -220,9 +218,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         return center(
             text("Building thumbnails…")
                 .size(14)
-                .style(|theme: &Theme| text::Style {
-                    color: Some(theme::muted(theme)),
-                }),
+                .style(theme::muted_text),
         )
         .into();
     };
@@ -278,13 +274,15 @@ pub fn view(app: &App) -> Element<'_, Message> {
     );
     let toolbar = container(
         row![
-            text("Column").size(12).style(muted),
-            pick_list(image_columns, selected_choice, Message::SetGalleryColumn)
-                .text_size(12)
-                .padding([4, 8])
-                .style(theme::picker),
+            text("Column").size(12).style(theme::muted_text),
+            super::picker(
+                image_columns,
+                selected_choice,
+                Message::SetGalleryColumn,
+                ButtonSize::Compact
+            ),
             Space::new().width(Fill),
-            text(note).size(12).style(muted),
+            text(note).size(12).style(theme::muted_text),
         ]
         .spacing(8)
         .align_y(Alignment::Center),
@@ -322,7 +320,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                     "?"
                 })
                 .size(36)
-                .style(muted)
+                .style(theme::muted_text)
                 .into(),
             };
             let tile = container(picture)
@@ -354,7 +352,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                     .size(10)
                     .font(Font::MONOSPACE)
                     .width(CARD_SIZE)
-                    .style(muted),
+                    .style(theme::muted_text),
             ]
             .spacing(4)
             .width(CARD_SIZE);
@@ -380,12 +378,6 @@ pub fn view(app: &App) -> Element<'_, Message> {
         layout = layout.push(crate::ui::hairline()).push(inspector);
     }
     layout.into()
-}
-
-fn muted(theme: &Theme) -> text::Style {
-    text::Style {
-        color: Some(theme::muted(theme)),
-    }
 }
 
 #[cfg(test)]

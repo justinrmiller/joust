@@ -4,7 +4,7 @@ use iced::widget::canvas::{self, Frame, Geometry, Path};
 use iced::widget::{
     Space, canvas as canvas_widget, column, container, progress_bar, row, scrollable, text,
 };
-use iced::{Element, Fill, Font, Point, Rectangle, Renderer, Size, Theme, font, mouse};
+use iced::{Element, Fill, Font, Point, Rectangle, Renderer, Size, Theme, mouse};
 
 use crate::app::Message;
 use crate::profile::{ColumnProfile, Distinct, Histogram, Summary};
@@ -29,15 +29,11 @@ pub fn view<'a>(profiles: &'a [ColumnProfile], theme_id: ThemeId) -> Element<'a,
 }
 
 fn card<'a>(profile: &'a ColumnProfile, theme_id: ThemeId) -> Element<'a, Message> {
-    let bold = Font {
-        weight: font::Weight::Semibold,
-        ..Font::DEFAULT
-    };
     let header = row![
-        text(truncate(&profile.name, 26)).font(bold).size(14),
+        text(truncate(&profile.name, 26)).font(theme::BOLD).size(14),
         Space::new().width(Fill),
         container(text(&profile.type_label).size(11).font(Font::MONOSPACE))
-            .padding([2, 6])
+            .padding([1, 6])
             .style(theme::badge),
     ]
     .align_y(iced::Center);
@@ -92,9 +88,7 @@ fn card<'a>(profile: &'a ColumnProfile, theme_id: ThemeId) -> Element<'a, Messag
         } => column![
             text(format!("L2 norm distribution · {dimension} dims"))
                 .size(11)
-                .style(|theme: &Theme| text::Style {
-                    color: Some(theme::muted(theme))
-                }),
+                .style(theme::muted_text),
             sparkbars(histogram, theme_id),
             range_row(plain_number(*min_norm), plain_number(*max_norm)),
             stat("mean norm", format!("{mean_norm:.4}")),
@@ -150,7 +144,7 @@ fn card<'a>(profile: &'a ColumnProfile, theme_id: ThemeId) -> Element<'a, Messag
             });
             let mut body = column![
                 column(bars).spacing(4),
-                text("size distribution").size(10).style(muted_text),
+                text("size distribution").size(10).style(theme::muted_text),
                 sparkbars(histogram, theme_id),
                 range_row(human_bytes(*min_bytes), human_bytes(*max_bytes)),
                 stat("mean size", human_bytes(*mean_bytes as usize)),
@@ -184,9 +178,7 @@ fn card<'a>(profile: &'a ColumnProfile, theme_id: ThemeId) -> Element<'a, Messag
             "No summary for this type"
         })
         .size(12)
-        .style(|theme: &Theme| text::Style {
-            color: Some(theme::muted(theme)),
-        })
+        .style(theme::muted_text)
         .into(),
     };
 
@@ -200,17 +192,9 @@ fn card<'a>(profile: &'a ColumnProfile, theme_id: ThemeId) -> Element<'a, Messag
 /// Formats listed on media cards.
 const TOP_FORMATS: usize = 5;
 
-fn muted_text(theme: &Theme) -> text::Style {
-    text::Style {
-        color: Some(theme::muted(theme)),
-    }
-}
-
 fn stat<'a>(label: &'a str, value: String) -> Element<'a, Message> {
     column![
-        text(label).size(10).style(|theme: &Theme| text::Style {
-            color: Some(theme::muted(theme))
-        }),
+        text(label).size(10).style(theme::muted_text),
         text(value).size(13).font(Font::MONOSPACE),
     ]
     .spacing(1)
@@ -218,13 +202,16 @@ fn stat<'a>(label: &'a str, value: String) -> Element<'a, Message> {
 }
 
 fn range_row<'a>(min: String, max: String) -> Element<'a, Message> {
-    let faint = |theme: &Theme| text::Style {
-        color: Some(theme::muted(theme)),
-    };
     row![
-        text(min).size(11).font(Font::MONOSPACE).style(faint),
+        text(min)
+            .size(11)
+            .font(Font::MONOSPACE)
+            .style(theme::muted_text),
         Space::new().width(Fill),
-        text(max).size(11).font(Font::MONOSPACE).style(faint),
+        text(max)
+            .size(11)
+            .font(Font::MONOSPACE)
+            .style(theme::muted_text),
     ]
     .into()
 }
@@ -243,14 +230,7 @@ fn frequency_bar<'a>(
     ];
     let bar = progress_bar(0.0..=1.0, share)
         .girth(4)
-        .style(move |theme: &Theme| progress_bar::Style {
-            background: theme::divider(theme).into(),
-            bar: theme_id.series().into(),
-            border: iced::Border {
-                radius: 2.0.into(),
-                ..iced::Border::default()
-            },
-        });
+        .style(move |theme: &Theme| theme::meter(theme, theme_id.series()));
     column![label, bar].spacing(3).into()
 }
 

@@ -4,16 +4,16 @@
 use iced::widget::{
     Space, button, center, column, container, opaque, radio, row, scrollable, text, text_input,
 };
-use iced::{Alignment, Element, Fill, Font, Length, Theme};
+use iced::{Alignment, Element, Fill, Font, Length};
 
-use super::{BOLD, faint, muted, section_label, thin_scrollbar};
+use super::{BOLD, faint, heading, muted, section_label, tab, text_button, thin_scrollbar};
 use crate::app::{App, Message};
 use crate::enterprise::Check;
 use crate::enterprise::dialog::{ConnectDialog, ConnectField, OpenTab};
 use crate::enterprise::profiles::{
     API_KEY_ENV, AuthMethod, OIDC_CLIENT_SECRET_ENV, OIDC_TOKEN_ENV, OIDC_TOKEN_FILE_ENV, OidcFlow,
 };
-use crate::theme;
+use crate::theme::{self, ButtonSize};
 
 /// Widest the dialog grows.
 const MAX_WIDTH: f32 = 900.0;
@@ -32,23 +32,15 @@ pub fn overlay<'a>(app: &'a App, dialog: &'a ConnectDialog) -> Element<'a, Messa
 }
 
 fn card<'a>(app: &'a App, dialog: &'a ConnectDialog) -> Element<'a, Message> {
-    let tab = |label: &'static str, tab: OpenTab| {
-        let active = dialog.tab == tab;
-        column![
-            button(
-                text(label)
-                    .size(13)
-                    .font(if active { BOLD } else { Font::DEFAULT })
-            )
-            .padding([6, 12])
-            .on_press(Message::SelectOpenTab(tab))
-            .style(theme::tab(active)),
-            container(Space::new().width(Fill).height(2)).style(theme::tab_indicator(active)),
-        ]
-        .width(Length::Shrink)
+    let open_tab = |label: &'static str, open_tab: OpenTab| {
+        tab(
+            label,
+            dialog.tab == open_tab,
+            Message::SelectOpenTab(open_tab),
+        )
     };
     let header = row![
-        text("Open a database").size(17).font(BOLD),
+        heading("Open a database"),
         Space::new().width(Fill),
         button(text("×").size(18))
             .padding([0, 8])
@@ -57,8 +49,8 @@ fn card<'a>(app: &'a App, dialog: &'a ConnectDialog) -> Element<'a, Message> {
     ]
     .align_y(Alignment::Center);
     let tabs = row![
-        tab("Local folder", OpenTab::Local),
-        tab("LanceDB Enterprise", OpenTab::Enterprise),
+        open_tab("Local folder", OpenTab::Local),
+        open_tab("LanceDB Enterprise", OpenTab::Enterprise),
     ]
     .spacing(4);
 
@@ -107,7 +99,7 @@ fn local(app: &App) -> Element<'_, Message> {
     let path = text_input("Path to a LanceDB directory…", &app.path_input)
         .on_input(Message::PathChanged)
         .on_submit(Message::OpenDatabase)
-        .padding([7, 10])
+        .padding([6, 10])
         .size(13)
         .style(theme::input);
     let mut content = column![
@@ -115,16 +107,14 @@ fn local(app: &App) -> Element<'_, Message> {
             .size(12),
         row![
             path,
-            button(text("Browse…").size(13))
-                .padding([7, 14])
+            text_button("Browse…", ButtonSize::Regular)
                 .on_press_maybe(idle.then_some(Message::BrowseDatabase))
                 .style(theme::secondary_button),
         ]
         .spacing(8)
         .align_y(Alignment::Center),
         row![
-            button(text("Sample database").size(13))
-                .padding([7, 14])
+            text_button("Sample database", ButtonSize::Regular)
                 .on_press_maybe(idle.then_some(Message::OpenSample))
                 .style(theme::secondary_button),
             faint(
@@ -159,12 +149,10 @@ fn local_actions(app: &App) -> Element<'_, Message> {
     row![
         faint(app.busy.as_deref().unwrap_or_default()).size(12),
         Space::new().width(Fill),
-        button(text("Cancel").size(13))
-            .padding([7, 14])
+        text_button("Cancel", ButtonSize::Regular)
             .on_press(Message::CloseConnectDialog)
             .style(theme::secondary_button),
-        button(text("Open").size(13).font(BOLD))
-            .padding([7, 18])
+        text_button("Open", ButtonSize::Regular)
             .on_press_maybe(idle.then_some(Message::OpenDatabase))
             .style(theme::primary_button),
     ]
@@ -387,16 +375,13 @@ fn actions(dialog: &ConnectDialog) -> Element<'_, Message> {
     row![
         faint(dialog.working.unwrap_or_default()).size(12),
         Space::new().width(Fill),
-        button(text("Cancel").size(13))
-            .padding([7, 14])
+        text_button("Cancel", ButtonSize::Regular)
             .on_press(Message::CloseConnectDialog)
             .style(theme::secondary_button),
-        button(text("Test connection").size(13))
-            .padding([7, 14])
+        text_button("Test connection", ButtonSize::Regular)
             .on_press_maybe(idle.then_some(Message::TestConnection))
             .style(theme::secondary_button),
-        button(text("Connect").size(13).font(BOLD))
-            .padding([7, 18])
+        text_button("Connect", ButtonSize::Regular)
             .on_press_maybe(idle.then_some(Message::ConnectEnterprise))
             .style(theme::primary_button),
     ]
@@ -407,19 +392,13 @@ fn actions(dialog: &ConnectDialog) -> Element<'_, Message> {
 }
 
 fn success<'a>(content: &'a str) -> text::Text<'a> {
-    text(content).style(|theme: &Theme| text::Style {
-        color: Some(theme.extended_palette().success.base.color),
-    })
+    text(content).style(theme::success_text)
 }
 
 fn caution<'a>(content: &'a str) -> text::Text<'a> {
-    text(content).style(|theme: &Theme| text::Style {
-        color: Some(theme.extended_palette().warning.base.color),
-    })
+    text(content).style(theme::warning_text)
 }
 
 fn danger<'a>(content: &'a str) -> text::Text<'a> {
-    text(content).style(|theme: &Theme| text::Style {
-        color: Some(theme.extended_palette().danger.base.color),
-    })
+    text(content).style(theme::danger_text)
 }

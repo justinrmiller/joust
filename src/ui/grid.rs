@@ -10,7 +10,7 @@ use iced::keyboard::{self, key};
 use iced::mouse::{self, Cursor, ScrollDelta};
 use iced::widget::canvas::{self, Action, Event, Frame, Geometry, Path, Stroke, Text};
 use iced::widget::text::Alignment;
-use iced::{Font, Pixels, Point, Rectangle, Renderer, Size, Theme, Vector, font};
+use iced::{Font, Pixels, Point, Rectangle, Renderer, Size, Theme, Vector};
 
 use crate::app::Message;
 use crate::results::{ResultTable, thousands};
@@ -630,10 +630,7 @@ impl canvas::Program<Message> for Grid<'_> {
             Size::new(bounds.width, HEADER_HEIGHT),
             chrome,
         );
-        let bold = Font {
-            weight: font::Weight::Semibold,
-            ..Font::DEFAULT
-        };
+        let bold = theme::BOLD;
         for (column, x, width) in &visible_columns {
             let meta = &self.table.columns[*column];
             let clip = Rectangle {
