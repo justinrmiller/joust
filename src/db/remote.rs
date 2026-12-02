@@ -1099,7 +1099,9 @@ async fn oauth_config(
 /// `profile`'s session folder under `sessions`, named as the CLI names it
 /// (profile names are arbitrary, so they are hashed).
 fn session_dir(sessions: &Path, profile: &str) -> PathBuf {
-    sessions.join(format!("{:x}", Sha256::digest(profile.as_bytes())))
+    let digest = Sha256::digest(profile.as_bytes());
+    let name: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    sessions.join(name)
 }
 
 /// Asks the server what it supports. Never fails: SQL problems become
@@ -2152,7 +2154,11 @@ mod tests {
         assert_eq!(shown(&[]), "public");
         assert_eq!(shown(&["a".into(), "b".into()]), "a$b");
         let root = Path::new("/sessions");
-        assert!(session_dir(root, "prod").starts_with(root));
+        // The CLI's folder name: lowercase hex of sha256("prod").
+        assert_eq!(
+            session_dir(root, "prod"),
+            root.join("6754af9632a2745e85c293e5aac0863370d9bd3330b9938c00cadfd215227d77")
+        );
         assert_ne!(session_dir(root, "prod"), session_dir(root, "dev"));
     }
 
