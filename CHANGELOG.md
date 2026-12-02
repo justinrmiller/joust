@@ -12,6 +12,14 @@ it at the top of the GitHub release notes.
 
 ## [0.2.0] - 2026-12-01
 
+joust now works with more than local folders: it connects to LanceDB
+Enterprise servers, and opens Lance datasets on the Hugging Face Hub
+read-only, without downloading them. It moves to lancedb 0.41 and lance 14,
+and every button now follows one shared style in all nine themes. Prebuilt
+binaries are for the same four platforms as 0.1.0. There was no 0.1.1
+release (the `v0.1.1` tag's build failed because `Cargo.toml` still said
+0.1.0); its one fix, for building from source, is in this release.
+
 ### Added
 
 - LanceDB Enterprise support (#4):
@@ -20,6 +28,8 @@ it at the top of the GitHub release notes.
     supports.
   - Server-side SQL, one request per statement, with cancel, **Next page** for
     paged `SHOW` results, a live row count and `EXPLAIN ANALYZE` plans.
+  - Tables, views and materialized views grouped by namespace, and a
+    **Database** picker that switches databases.
   - Functions and computed columns: source, signature, packages and versions,
     freshness counts with **Refresh** and **Errors**, and SQL templates.
   - A Jobs screen (filters, search, progress, events, Pause / Resume / Cancel)
