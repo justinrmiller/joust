@@ -176,13 +176,21 @@ fn top_bar(app: &App) -> Element<'_, Message> {
         text_button("Open…", ButtonSize::Regular)
             .on_press_maybe((!busy).then_some(Message::OpenConnectDialog))
             .style(theme::secondary_button),
-        "Open a LanceDB directory, or connect to a LanceDB Enterprise server",
+        "Open a LanceDB directory or a Hugging Face dataset, or connect to a LanceDB \
+         Enterprise server",
     );
+    let read_only = app.database.as_ref().is_some_and(Database::read_only);
     let import = with_tooltip(
         text_button("Import media…", ButtonSize::Regular)
-            .on_press_maybe((!busy && app.database.is_some()).then_some(Message::ImportMedia))
+            .on_press_maybe(
+                (!busy && app.database.is_some() && !read_only).then_some(Message::ImportMedia),
+            )
             .style(theme::secondary_button),
-        "Load a folder of images, audio, video or PDFs into a new table",
+        if read_only {
+            "Hugging Face datasets open read-only"
+        } else {
+            "Load a folder of images, audio, video or PDFs into a new table"
+        },
     );
     let theme_picker = picker(
         ThemeId::ALL,
@@ -279,9 +287,10 @@ fn status_bar(app: &App) -> Element<'_, Message> {
             status_dot(DotKind::Ok),
             text(db.label()).size(12),
             faint(format!(
-                "· {} table{}",
+                "· {} table{}{}",
                 app.catalog.len(),
-                if app.catalog.len() == 1 { "" } else { "s" }
+                if app.catalog.len() == 1 { "" } else { "s" },
+                if db.read_only() { " · read-only" } else { "" }
             ))
             .size(12),
         ]
@@ -455,16 +464,29 @@ fn recent_connections(app: &App) -> Element<'_, Message> {
         list = list.push(Space::new().height(8));
         list = list.push(section_label("Recent"));
         for recent in &app.settings.recent_databases {
-            list = list.push(
-                button(
-                    text(grid::truncate(recent, 40))
+            let label: Element<'_, Message> = match crate::db::hub::dataset_path(recent) {
+                Some(dataset) => row![
+                    text(grid::truncate(dataset, 28))
                         .size(12)
                         .font(Font::MONOSPACE),
-                )
-                .width(Fill)
-                .padding([4, 6])
-                .on_press(Message::OpenRecent(recent.clone()))
-                .style(theme::list_item(false)),
+                    Space::new().width(Fill),
+                    container(text("Hugging Face").size(10))
+                        .padding([1, 5])
+                        .style(theme::badge),
+                ]
+                .align_y(Alignment::Center)
+                .into(),
+                None => text(grid::truncate(recent, 40))
+                    .size(12)
+                    .font(Font::MONOSPACE)
+                    .into(),
+            };
+            list = list.push(
+                button(label)
+                    .width(Fill)
+                    .padding([4, 6])
+                    .on_press(Message::OpenRecent(recent.clone()))
+                    .style(theme::list_item(false)),
             );
         }
     }
@@ -571,6 +593,7 @@ fn table_entry<'a>(app: &'a App, table: &'a TableInfo) -> Element<'a, Message> {
         .as_ref()
         .and_then(Database::remote)
         .is_some_and(|remote| remote.capabilities().sql());
+    let read_only = app.database.as_ref().is_some_and(Database::read_only);
     if server_sql && table.kind == TableKind::MaterializedView {
         actions = actions.push(with_tooltip(
             text_button("Refresh", ButtonSize::Mini)
@@ -652,8 +675,9 @@ fn table_entry<'a>(app: &'a App, table: &'a TableInfo) -> Element<'a, Message> {
         }
         let base = base.push(type_badge);
 
-        // Un-indexed columns reveal an "add index" action on hover.
-        let entry: Element<'a, Message> = if index.is_some() {
+        // Un-indexed columns reveal an "add index" action on hover (unless
+        // the database is read-only).
+        let entry: Element<'a, Message> = if index.is_some() || read_only {
             base.into()
         } else {
             let (label, kind, tip) = if column.is_text() {
@@ -1109,7 +1133,7 @@ fn banners(app: &App) -> Option<Element<'_, Message>> {
 fn welcome(app: &App) -> Element<'_, Message> {
     let mut card = column![
         title("Open a LanceDB database"),
-        muted("Browse for a LanceDB directory, use Open… for a path or a LanceDB Enterprise server, or start with the sample database (movies with vector embeddings and poster images, 50k analytics events, and short video trailers when ffmpeg is installed).").size(14),
+        muted("Browse for a LanceDB directory, use Open… for a path, a Hugging Face dataset or a LanceDB Enterprise server, or start with the sample database (movies with vector embeddings and poster images, 50k analytics events, and short video trailers when ffmpeg is installed).").size(14),
         row![
             text_button("Create sample database", ButtonSize::Regular)
                 .on_press_maybe(app.busy.is_none().then_some(Message::OpenSample))
@@ -2219,6 +2243,140 @@ mod tests {
     }
 
     #[test]
+    fn hugging_face_tab() {
+        use crate::enterprise::dialog::{ConnectField, OpenTab};
+
+        let mut app = app();
+        app.settings.remember_database("/data/films.lancedb");
+        app.settings
+            .remember_database("hf://datasets/lance-format/laion-1m/data");
+        // The sidebar badges recent Hub datasets.
+        assert!(shows(&app, "lance-format/laion-1m/data"));
+        send(&mut app, Message::OpenConnectDialog);
+        assert!(matches!(
+            click_last(&app, "Hugging Face")[..],
+            [Message::SelectOpenTab(OpenTab::HuggingFace)]
+        ));
+        send(&mut app, Message::SelectOpenTab(OpenTab::HuggingFace));
+        assert!(shows(&app, "lance-format/laion-1m"), "the placeholder");
+        assert!(matches!(
+            &click_last(&app, "hf://datasets/lance-format/laion-1m/data")[..],
+            [Message::OpenRecent(uri)] if uri == "hf://datasets/lance-format/laion-1m/data"
+        ));
+        assert!(matches!(
+            click_last(&app, "Open")[..],
+            [Message::OpenHubDataset]
+        ));
+        render(&mut app, ThemeId::JoustLight);
+
+        // A bad dataset is refused in the dialog.
+        send(&mut app, Message::OpenHubDataset);
+        assert!(shows(
+            &app,
+            "Enter a Hugging Face dataset, such as lance-format/laion-1m"
+        ));
+        send(
+            &mut app,
+            Message::ConnectEdit(ConnectField::HubDataset, "hf://models/a/b".into()),
+        );
+        assert!(
+            app.connect.as_ref().unwrap().error.is_none(),
+            "editing clears it"
+        );
+        send(&mut app, Message::OpenHubDataset);
+        assert!(shows(
+            &app,
+            "only datasets can be opened: hf://datasets/<owner>/<name>"
+        ));
+        render(&mut app, ThemeId::TokyoNight);
+
+        // A good one opens (the task, which would go to the Hub, is dropped).
+        send(
+            &mut app,
+            Message::ConnectEdit(
+                ConnectField::HubDataset,
+                "https://huggingface.co/datasets/lance-format/laion-1m".into(),
+            ),
+        );
+        let _ = app.update(Message::OpenHubDataset);
+        assert_eq!(
+            app.busy.as_deref(),
+            Some("Opening hf://datasets/lance-format/laion-1m…")
+        );
+        assert!(click_last(&app, "Open").is_empty(), "busy");
+        let _ = app.update(Message::OpenHubDataset);
+        assert!(
+            app.connect.as_ref().unwrap().error.is_none(),
+            "ignored while busy"
+        );
+        render(&mut app, ThemeId::CatppuccinMocha);
+    }
+
+    #[test]
+    fn read_only_database() {
+        use crate::db::{Database, LocalDatabase};
+        use crate::test_support::{RUNTIME, moved, numbers_batch};
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().to_str().unwrap();
+        let open = |read_only: bool| {
+            RUNTIME.block_on(async {
+                let db = Database::Local(LocalDatabase::open_with(path, read_only).await?);
+                let catalog = db.sync_catalog().await?;
+                Ok((db, catalog))
+            })
+        };
+        RUNTIME.block_on(async {
+            lancedb::connect(path)
+                .execute()
+                .await
+                .unwrap()
+                .create_table("t", numbers_batch(3))
+                .execute()
+                .await
+                .unwrap();
+        });
+        // Whether hovering a column offers to index it.
+        let offers_index = |app: &App| {
+            let mut ui = window(app);
+            let column = ui.find("value").expect("the value column").bounds();
+            ui.point_at(column.center());
+            let _ = ui.simulate([moved(column.center_x(), column.center_y())]);
+            ui.find("+ index").is_ok()
+        };
+
+        let mut app = app();
+        send(
+            &mut app,
+            Message::DatabaseOpened(open(false).map_err(|e: anyhow::Error| e.to_string())),
+        );
+        assert!(!shows(&app, "· 1 table · read-only"));
+        assert!(!click(&app, "Import media…").is_empty());
+        assert!(offers_index(&app));
+
+        send(
+            &mut app,
+            Message::DatabaseOpened(open(true).map_err(|e: anyhow::Error| e.to_string())),
+        );
+        assert!(
+            app.notice
+                .as_deref()
+                .is_some_and(|n| n.ends_with("(1 table) · read-only"))
+        );
+        assert!(shows(&app, "· 1 table · read-only"));
+        assert!(click(&app, "Import media…").is_empty());
+        assert!(!offers_index(&app));
+        render_hovering(&app, "Import media…");
+        // The Open dialog starts on the Hugging Face tab.
+        send(&mut app, Message::OpenConnectDialog);
+        assert_eq!(
+            app.connect.as_ref().unwrap().tab,
+            crate::enterprise::dialog::OpenTab::HuggingFace
+        );
+        render(&mut app, ThemeId::SolarizedLight);
+    }
+
+    #[test]
     fn connect_dialog_offers_profile_sign_in() {
         let (_dir, path) = profiles_file();
         let mut app = app();
@@ -2911,5 +3069,114 @@ mod tests {
         app.jobs.selected = Some("j1-running".into());
         app.jobs.confirm_cancel = Some("j1-running".into());
         shoot(&mut app, "7-jobs");
+    }
+
+    /// The README's Open dialog and Hugging Face screenshots in
+    /// `docs/screenshots`: Joust Light at the app's 1440×900, drawn with
+    /// iced_test's own font like the others there. Reads
+    /// lance-format/eurosat-lance (MIT) from the Hub, so it needs the network.
+    #[test]
+    #[ignore = "writes docs/screenshots and reads from the Hugging Face Hub; run on demand"]
+    fn readme_screenshots() {
+        use crate::enterprise::dialog::{ConnectField, OpenTab};
+
+        let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/screenshots");
+        let raw = tempfile::tempdir().unwrap();
+        let shoot = |app: &mut App, name: &str| {
+            send(app, Message::SelectTheme(ThemeId::JoustLight));
+            Simulator::with_size(iced::Settings::default(), (1440.0, 900.0), view(app))
+                .snapshot(&app.theme())
+                .expect("snapshot renders")
+                .matches_image(raw.path().join(name))
+                .expect("snapshot written");
+            // Snapshots are drawn at twice the size (and named after the
+            // renderer); the README's are the window's own size.
+            let drawn = std::fs::read_dir(raw.path())
+                .unwrap()
+                .map(|entry| entry.unwrap().path())
+                .find(|path| {
+                    path.file_name()
+                        .unwrap()
+                        .to_string_lossy()
+                        .starts_with(&format!("{name}-"))
+                })
+                .expect("the snapshot");
+            let image = image::open(&drawn)
+                .unwrap()
+                .resize_exact(1440, 900, image::imageops::FilterType::Lanczos3)
+                .to_rgb8();
+            let file = std::fs::File::create(out.join(format!("{name}.png"))).unwrap();
+            image
+                .write_with_encoder(image::codecs::png::PngEncoder::new_with_quality(
+                    std::io::BufWriter::new(file),
+                    image::codecs::png::CompressionType::Best,
+                    image::codecs::png::FilterType::Adaptive,
+                ))
+                .unwrap();
+        };
+
+        // The Open dialog over the sample database, opened by a relative
+        // path so the status bar names just sample.lancedb.
+        let (dir, _) = sample_path();
+        let cwd = std::env::current_dir().unwrap();
+        std::env::set_current_dir(dir.path()).unwrap();
+        let mut app = opened(std::path::Path::new("sample.lancedb"));
+        run(
+            &mut app,
+            "-- Posters are procedurally generated PNGs stored in a binary column.\n\
+             SELECT title, year, genre, poster\nFROM movies\nORDER BY genre, year;",
+        );
+        send(&mut app, Message::SelectCell(10, 3));
+        // The sidebar shows each query's first line.
+        app.settings.history = [
+            "SELECT title, year, genre, poster\nFROM movies\nORDER BY genre, year;",
+            "SELECT title, genre, clip,\n  media_duration(clip) AS seconds\nFROM trailers;",
+            "SELECT * FROM movies ORDER BY id",
+            "SELECT date_trunc('day', ts) AS day,\n  count(*) AS events\nFROM events GROUP BY 1;",
+            "SELECT country,\n  count(*) AS n\nFROM events GROUP BY 1 ORDER BY n DESC;",
+        ]
+        .map(String::from)
+        .into();
+        app.settings
+            .remember_database("hf://datasets/lance-format/fashion-mnist-lance/data");
+        app.settings
+            .remember_database("hf://datasets/lance-format/laion-1m/data");
+        send(&mut app, Message::OpenConnectDialog);
+        send(&mut app, Message::SelectOpenTab(OpenTab::Enterprise));
+        // The built-in profile's database is the user's name.
+        app.connect.as_mut().unwrap().database = "analytics".into();
+        shoot(&mut app, "open");
+        send(&mut app, Message::SelectOpenTab(OpenTab::HuggingFace));
+        send(
+            &mut app,
+            Message::ConnectEdit(
+                ConnectField::HubDataset,
+                "lance-format/eurosat-lance".into(),
+            ),
+        );
+        shoot(&mut app, "hugging-face");
+        std::env::set_current_dir(cwd).unwrap();
+
+        // That dataset, opened: read-only, with its satellite tiles (the
+        // first of each class, then the second, and so on).
+        send(&mut app, Message::OpenHubDataset);
+        assert!(
+            app.database.as_ref().is_some_and(Database::read_only),
+            "{:?}",
+            app.connect
+        );
+        run(
+            &mut app,
+            "-- EuroSAT: Sentinel-2 satellite tiles, read from the Hugging Face Hub.\n\
+             SELECT id, label_name, image\n\
+             FROM (SELECT id, label, label_name, image,\n\
+             \x20            row_number() OVER (PARTITION BY label ORDER BY id) AS n\n\
+             \x20     FROM validation)\n\
+             WHERE n <= 6\n\
+             ORDER BY n, label;",
+        );
+        send(&mut app, Message::SelectCell(3, 2));
+        send(&mut app, Message::SelectTab(ResultTab::Media));
+        shoot(&mut app, "hugging-face-dataset");
     }
 }

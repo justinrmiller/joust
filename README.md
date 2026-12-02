@@ -16,9 +16,26 @@ query-plan visualiser and charts.
   functions, CTEs, `EXPLAIN`, `information_schema` and `INSERT INTO` all work.
   `CREATE [OR REPLACE] TABLE … AS SELECT` materialises a real Lance table and
   `DROP TABLE` drops one.
-- **One Open dialog.** **Open…** has two tabs: **Local folder** (a path,
-  **Browse…**, the **Sample database** and recent folders) and **LanceDB
-  Enterprise**.
+- **One Open dialog.** **Open…** has three tabs: **Local folder** (a path,
+  **Browse…**, the **Sample database** and recent folders), **Hugging Face**
+  and **LanceDB Enterprise**.
+- **Lance datasets on Hugging Face.** The Hugging Face tab opens a Lance
+  dataset on the [Hub](https://huggingface.co/datasets?format=format:lance)
+  without downloading it: joust reads what each query needs over HTTPS. Give
+  it as `owner/name` (`lance-format/laion-1m`), with a folder after it if you
+  like, as an `hf://datasets/…` path or as the dataset's huggingface.co
+  address. joust opens the folder that holds the `.lance` tables: the one
+  given, or else its `data/` folder, where most Hub datasets keep them.
+  - These databases are **read-only**: `CREATE TABLE … AS`, `INSERT`, `DROP
+    TABLE`, building indexes and **Import media…** are refused (views, which
+    live only in joust's session, still work).
+  - Gated and private datasets need `HF_TOKEN` (or `HUGGINGFACE_TOKEN`) in
+    the environment joust starts in. Without a token, the Hub rate-limits
+    requests.
+  - Queries that read whole columns (aggregates, `ORDER BY` over every row,
+    media columns) download those columns, so they are much slower than on
+    a local copy. An index built by another Lance version may be skipped
+    (Lance logs a warning), leaving `vector_search` to compare every row.
 - **LanceDB Enterprise.** The Enterprise tab connects to a server using your
   `lancedb` CLI profiles (`~/.lancedb/config.toml`) and the CLI's credential
   order (`LANCEDB_API_KEY`, an OIDC token or token file, the profile, or the
@@ -147,8 +164,10 @@ query-plan visualiser and charts.
 
 ## Screenshots
 
-All in Joust Light. The LanceDB Enterprise shots come from a server running
-on the same machine (`lancedb server`).
+All in Joust Light. The Hugging Face shots read
+[lance-format/eurosat-lance](https://huggingface.co/datasets/lance-format/eurosat-lance)
+(EuroSAT, MIT licensed) from the Hub; the LanceDB Enterprise shots come from a
+server running on the same machine (`lancedb server`).
 
 | Results with the cell inspector | Media gallery |
 |---|---|
@@ -157,6 +176,8 @@ on the same machine (`lancedb server`).
 | ![Video gallery with a selected clip's filmstrip](docs/screenshots/video.png) | ![Plan diagram](docs/screenshots/plan.png) |
 | **Chart** | **Column explorer** |
 | ![Line chart of daily events and revenue](docs/screenshots/chart.png) | ![Column profiles including a media column](docs/screenshots/columns.png) |
+| **Open dialog (Hugging Face tab)** | **A Hugging Face dataset, read-only** |
+| ![Open dialog with a Hugging Face dataset typed in and recent Hub datasets](docs/screenshots/hugging-face.png) | ![EuroSAT satellite tiles from the Hub in the media gallery, with the read-only status bar](docs/screenshots/hugging-face-dataset.png) |
 | **Open dialog (LanceDB Enterprise tab)** | **A Function's source and versions** |
 | ![Open dialog with CLI profiles and sign-in options](docs/screenshots/open.png) | ![Function tab with a Python Function's source, versions and the column it computes](docs/screenshots/function.png) |
 | **Jobs** | **Dashboards** |
@@ -229,8 +250,9 @@ The first build compiles several hundred crates and takes a while.
 ## Using it
 
 1. Click **Open…** and pick **Sample database**, a path, a folder
-   (**Browse…**) or a recent one; or switch to the **LanceDB Enterprise**
-   tab and connect to a server.
+   (**Browse…**) or a recent one; switch to the **Hugging Face** tab and
+   enter a dataset; or switch to the **LanceDB Enterprise** tab and connect
+   to a server.
 2. Pick one of the example queries, or write your own and press `Ctrl+Enter`.
 3. Switch between **Results**, **Columns**, **Media** (when the result has
    images), **Plan** and **Chart** tabs.
@@ -326,7 +348,7 @@ CI (`.github/workflows/ci.yml`) runs on every pull request and push to
 Dependabot (`.github/dependabot.yml`) proposes weekly updates for Cargo,
 GitHub Actions and the uv project, each at least 14 days after its release.
 
-The suite (197 tests) runs headless: no display or GPU is needed.
+The suite (207 tests, plus the two screenshot generators run on demand) runs headless: no display or GPU is needed.
 
 - **SQL layer, end to end** against a sample database built in a temporary
   directory: catalog sync, instrumented plans, `vector_search` (every
@@ -364,6 +386,17 @@ JOUST_TEST_ENTERPRISE=http://127.0.0.1:10024 cargo test
 `JOUST_TEST_ENTERPRISE_DB` picks another database (default `joust`).
 `RUST_MIN_STACK` matters only for a debug build of the server, whose default
 2 MiB thread stacks are too small for some queries.
+
+Reading a real Hugging Face dataset needs the network, so that test also
+skips unless `JOUST_TEST_HF_DATASET` names a dataset:
+
+```sh
+JOUST_TEST_HF_DATASET=lance-format/laion-1m cargo test hub
+```
+
+`cargo test -- --ignored readme_screenshots` redraws the Open dialog and
+Hugging Face screenshots in `docs/screenshots` (it reads EuroSAT from the
+Hub).
 
 The Python scripts in `scripts/` are checked with ruff, ty and pytest
 (`scripts/tests/`), all pinned in `uv.lock`; `make check-py` runs them.
@@ -427,6 +460,7 @@ machine into `dist/`.
 | `src/db/functions.rs` | `vector_search` and `fts` SQL table functions |
 | `src/db/media_udf.rs` | `media_type`, `image_width/height`, `byte_length`, `media_width/height/duration/codec` |
 | `src/db/import.rs` | Media folder import |
+| `src/db/hub.rs` | Lance datasets on the Hugging Face Hub: dataset addresses, finding the tables' folder |
 | `src/db/plan.rs` | Snapshot of the executed physical plan with metrics |
 | `src/db/sample.rs` | Sample database generator |
 | `src/app.rs` | Application state, messages and update loop |

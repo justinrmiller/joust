@@ -1,5 +1,5 @@
-//! The Open dialog: a LanceDB directory on this machine, or a LanceDB
-//! Enterprise server.
+//! The Open dialog: a LanceDB directory on this machine, a Lance dataset on
+//! the Hugging Face Hub, or a LanceDB Enterprise server.
 
 use iced::widget::{
     Space, button, center, column, container, opaque, radio, row, scrollable, text, text_input,
@@ -8,6 +8,7 @@ use iced::{Alignment, Element, Fill, Font, Length};
 
 use super::{BOLD, faint, heading, muted, section_label, tab, text_button, thin_scrollbar};
 use crate::app::{App, Message};
+use crate::db::hub;
 use crate::enterprise::Check;
 use crate::enterprise::dialog::{ConnectDialog, ConnectField, OpenTab};
 use crate::enterprise::profiles::{
@@ -50,6 +51,7 @@ fn card<'a>(app: &'a App, dialog: &'a ConnectDialog) -> Element<'a, Message> {
     .align_y(Alignment::Center);
     let tabs = row![
         open_tab("Local folder", OpenTab::Local),
+        open_tab("Hugging Face", OpenTab::HuggingFace),
         open_tab("LanceDB Enterprise", OpenTab::Enterprise),
     ]
     .spacing(4);
@@ -57,6 +59,7 @@ fn card<'a>(app: &'a App, dialog: &'a ConnectDialog) -> Element<'a, Message> {
     let mut content = column![header, tabs].spacing(12);
     content = match dialog.tab {
         OpenTab::Local => content.push(local(app)),
+        OpenTab::HuggingFace => content.push(hugging_face(app, dialog)),
         OpenTab::Enterprise => {
             let body = row![
                 container(profile_list(dialog)).width(PROFILE_LIST_WIDTH),
@@ -82,7 +85,8 @@ fn card<'a>(app: &'a App, dialog: &'a ConnectDialog) -> Element<'a, Message> {
         );
     }
     content = content.push(match dialog.tab {
-        OpenTab::Local => local_actions(app),
+        OpenTab::Local => local_actions(app, Message::OpenDatabase),
+        OpenTab::HuggingFace => local_actions(app, Message::OpenHubDataset),
         OpenTab::Enterprise => actions(dialog),
     });
 
@@ -102,7 +106,7 @@ fn local(app: &App) -> Element<'_, Message> {
         .padding([6, 10])
         .size(13)
         .style(theme::input);
-    let mut content = column![
+    let content = column![
         muted("A directory of Lance tables on this machine. SQL runs locally with DataFusion.")
             .size(12),
         row![
@@ -127,24 +131,75 @@ fn local(app: &App) -> Element<'_, Message> {
         .align_y(Alignment::Center),
     ]
     .spacing(10);
-    if !app.settings.recent_databases.is_empty() {
-        content = content
-            .push(Space::new().height(4))
-            .push(section_label("Recent"));
-        for recent in app.settings.recent_databases.iter().take(6) {
-            content = content.push(
-                button(text(recent.as_str()).size(12).font(Font::MONOSPACE))
-                    .width(Fill)
-                    .padding([4, 8])
-                    .on_press_maybe(idle.then(|| Message::OpenRecent(recent.clone())))
-                    .style(theme::list_item(false)),
-            );
-        }
-    }
-    content.into()
+    content.extend(recent(app, false)).into()
 }
 
-fn local_actions(app: &App) -> Element<'_, Message> {
+/// A Lance dataset on the Hugging Face Hub, and recent ones.
+fn hugging_face<'a>(app: &'a App, dialog: &'a ConnectDialog) -> Element<'a, Message> {
+    let dataset = text_input("lance-format/laion-1m", &dialog.hub_dataset)
+        .on_input(|value| Message::ConnectEdit(ConnectField::HubDataset, value))
+        .on_submit(Message::OpenHubDataset)
+        .padding([6, 10])
+        .size(13)
+        .font(Font::MONOSPACE)
+        .style(theme::input);
+    column![
+        muted(
+            "A Lance dataset on the Hugging Face Hub, read over HTTPS as you query it. It opens \
+             read-only."
+        )
+        .size(12),
+        column![
+            text("Dataset").size(12).font(BOLD),
+            dataset,
+            faint(
+                "owner/name (with a folder after it if you like), an hf://datasets/… path or the \
+                 dataset's huggingface.co address. joust opens the folder that holds the .lance \
+                 tables: the one given, or else its data/ folder."
+            )
+            .size(11),
+        ]
+        .spacing(4),
+        faint(
+            "Gated and private datasets need $HF_TOKEN (or $HUGGINGFACE_TOKEN) set before joust \
+             starts. Without a token, the Hub limits how many requests you can make."
+        )
+        .size(11),
+    ]
+    .spacing(10)
+    .extend(recent(app, true))
+    .into()
+}
+
+/// Recent local folders, or recent Hugging Face datasets, under a heading.
+fn recent(app: &App, hub: bool) -> Vec<Element<'_, Message>> {
+    let idle = app.busy.is_none();
+    let recents: Vec<Element<'_, Message>> = app
+        .settings
+        .recent_databases
+        .iter()
+        .filter(|recent| hub::is_hub_uri(recent) == hub)
+        .take(6)
+        .map(|recent| {
+            button(text(recent.as_str()).size(12).font(Font::MONOSPACE))
+                .width(Fill)
+                .padding([4, 8])
+                .on_press_maybe(idle.then(|| Message::OpenRecent(recent.clone())))
+                .style(theme::list_item(false))
+                .into()
+        })
+        .collect();
+    if recents.is_empty() {
+        return recents;
+    }
+    [Space::new().height(4).into(), section_label("Recent")]
+        .into_iter()
+        .chain(recents)
+        .collect()
+}
+
+/// The Local folder and Hugging Face tabs' buttons; `open` opens.
+fn local_actions(app: &App, open: Message) -> Element<'_, Message> {
     let idle = app.busy.is_none();
     row![
         faint(app.busy.as_deref().unwrap_or_default()).size(12),
@@ -153,7 +208,7 @@ fn local_actions(app: &App) -> Element<'_, Message> {
             .on_press(Message::CloseConnectDialog)
             .style(theme::secondary_button),
         text_button("Open", ButtonSize::Regular)
-            .on_press_maybe(idle.then_some(Message::OpenDatabase))
+            .on_press_maybe(idle.then_some(open))
             .style(theme::primary_button),
     ]
     .spacing(8)

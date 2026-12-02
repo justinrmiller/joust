@@ -450,6 +450,8 @@ pub enum Message {
     /// Sample database path and number of generated trailer videos.
     SampleReady(Result<(String, usize), String>),
     DatabaseOpened(Result<(Database, Vec<TableInfo>), String>),
+    /// Opens the Hugging Face dataset typed in the Open dialog.
+    OpenHubDataset,
     RefreshCatalog,
     CatalogLoaded(Result<Vec<TableInfo>, String>),
     // LanceDB Enterprise
@@ -752,9 +754,27 @@ impl App {
                 }
                 self.open(path)
             }
+            Message::OpenHubDataset => {
+                let Some(dialog) = &self.connect else {
+                    return Task::none();
+                };
+                if self.busy.is_some() {
+                    return Task::none();
+                }
+                match crate::db::hub::dataset_uri(&dialog.hub_dataset) {
+                    Ok(uri) => self.open(uri),
+                    Err(error) => {
+                        self.fail(format!("{error:#}"));
+                        Task::none()
+                    }
+                }
+            }
             Message::OpenRecent(_) if self.busy.is_some() => Task::none(),
             Message::OpenRecent(path) => {
-                self.path_input = path.clone();
+                // The Local folder tab's path box is for local paths.
+                if !crate::db::hub::is_hub_uri(&path) {
+                    self.path_input = path.clone();
+                }
                 self.open(path)
             }
             Message::BrowseDatabase => Task::perform(
@@ -803,10 +823,10 @@ impl App {
             Message::DatabaseOpened(Ok((database, catalog))) => {
                 self.busy = None;
                 self.connect = None;
-                let server_note = match &database {
+                let database_note = match &database {
                     Database::Local(_) => {
                         self.settings.remember_database(database.uri());
-                        None
+                        database.read_only().then(|| "read-only".to_string())
                     }
                     Database::Remote(remote) => {
                         self.settings.remember_enterprise(remote.target());
@@ -822,7 +842,7 @@ impl App {
                     database.label(),
                     catalog.len(),
                     if catalog.len() == 1 { "" } else { "s" },
-                    server_note
+                    database_note
                         .into_iter()
                         .chain(self.open_note.take())
                         .map(|note| format!(" · {note}"))
@@ -861,6 +881,8 @@ impl App {
                 // Start where the open database is.
                 if self.remote().is_some() {
                     dialog.tab = OpenTab::Enterprise;
+                } else if self.database.as_ref().is_some_and(Database::read_only) {
+                    dialog.tab = OpenTab::HuggingFace;
                 }
                 self.connect = Some(dialog);
                 Task::none()

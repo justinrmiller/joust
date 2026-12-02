@@ -10,31 +10,7 @@ it at the top of the GitHub release notes.
 
 ## [Unreleased]
 
-### Changed
-
-- Dependencies updated to their newest releases at least 14 days old (#20):
-  base64 0.23, dirs 7, rfd 0.18 and sha2 0.11, compatible updates across
-  Cargo.lock (among them arrow 58.4.2 and DataFusion 54.2.0), pyarrow 26 for
-  the Python scripts, and in CI the GitHub Actions and cargo-deny 0.21.
-  lancedb stays on 0.41 and lance on 14.
-- Consistent theming: every button is primary, secondary, ghost or danger at
-  one of three shared sizes, so buttons side by side match in font, height,
-  radius and padding (the empty-state card's **Create sample database** no
-  longer stands apart from **Browse…** and **Open…**). Pressed states are
-  distinct from hover, button labels keep 4.5:1 contrast in every theme and
-  state, and disabled buttons of every role share one muted look that keeps
-  3:1 (the disabled **Run** button was hard to read). Plan view modes
-  toggle like the other segmented buttons, tabs no longer turn bold when
-  active, pick lists and their menus match the outlined buttons, and headings
-  use two shared sizes.
-
-### Fixed
-
-- Headings and bold labels rendered in a serif face (such as URW Bookman) on
-  systems without Open Sans: they asked for a semibold weight that the usual
-  fallback fonts lack, and now use bold.
-
-## [0.2.0] - 2026-11-27
+## [0.2.0] - 2026-12-01
 
 ### Added
 
@@ -48,6 +24,12 @@ it at the top of the GitHub release notes.
     freshness counts with **Refresh** and **Errors**, and SQL templates.
   - A Jobs screen (filters, search, progress, events, Pause / Resume / Cancel)
     and Dashboards over the `system.public` metering views.
+- Lance datasets on the Hugging Face Hub: the Open dialog's new **Hugging
+  Face** tab opens one by name (`lance-format/laion-1m`), `hf://` path or
+  huggingface.co address, finding the folder that holds its tables, and
+  reads it over HTTPS without downloading it. Hub databases are read-only:
+  `CREATE TABLE … AS`, `INSERT`, `DROP TABLE`, indexing and media imports are
+  refused. Gated and private datasets use `HF_TOKEN`.
 - `scripts/load_lance.py` loads a Lance dataset (a local `*.lance` directory or
   an object store / `hf://` URI) into a table of a LanceDB database (#3).
 - CI on every pull request and push to `main`: rustfmt; clippy and the tests on
@@ -63,6 +45,20 @@ it at the top of the GitHub release notes.
 - lancedb 0.39 → 0.41 and lance 12 → 14 (#4).
 - The Python scripts follow: lancedb 0.41 and pylance 14, on Python 3.11 or
   newer.
+- Dependencies updated to their newest releases at least 14 days old (#20):
+  base64 0.23, dirs 7, rfd 0.18 and sha2 0.11, compatible updates across
+  Cargo.lock (among them arrow 58.4.2 and DataFusion 54.2.0), pyarrow 26 for
+  the Python scripts, and in CI the GitHub Actions and cargo-deny 0.21.
+- Consistent theming: every button is primary, secondary, ghost or danger at
+  one of three shared sizes, so buttons side by side match in font, height,
+  radius and padding (the empty-state card's **Create sample database** no
+  longer stands apart from **Browse…** and **Open…**). Pressed states are
+  distinct from hover, button labels keep 4.5:1 contrast in every theme and
+  state, and disabled buttons of every role share one muted look that keeps
+  3:1 (the disabled **Run** button was hard to read). Plan view modes
+  toggle like the other segmented buttons, tabs no longer turn bold when
+  active, pick lists and their menus match the outlined buttons, and headings
+  use two shared sizes.
 
 ### Fixed
 
@@ -70,6 +66,9 @@ it at the top of the GitHub release notes.
   crates.io; Cargo.lock pins 0.4.10.
 - Cargo.lock no longer locks yanked releases of async-executor, libsais-rs
   and yoke-derive.
+- Headings and bold labels rendered in a serif face (such as URW Bookman) on
+  systems without Open Sans: they asked for a semibold weight that the usual
+  fallback fonts lack, and now use bold.
 
 ### Security
 

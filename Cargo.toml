@@ -24,7 +24,9 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 # declaring its own and risking a version split.
 # `remote` adds the LanceDB Enterprise / Cloud client (`db://` connections,
 # server-side SQL over Flight, Functions, jobs and OAuth sign-in).
-lancedb = { version = "0.41", features = ["remote"] }
+# `huggingface` adds the `hf://` object store, which reads Lance datasets
+# straight from the Hugging Face Hub (read-only).
+lancedb = { version = "0.41", features = ["remote", "huggingface"] }
 rfd = "0.18"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -1,4 +1,5 @@
-//! State of the "Connect to LanceDB Enterprise" dialog.
+//! State of the Open dialog: a local folder, a Hugging Face dataset, or a
+//! LanceDB Enterprise connection.
 
 use std::path::Path;
 
@@ -16,6 +17,8 @@ pub enum ConnectField {
     Namespace,
     ApiKey,
     TokenFile,
+    /// The Hugging Face dataset (on its own tab).
+    HubDataset,
 }
 
 /// The Open dialog's tabs.
@@ -24,15 +27,19 @@ pub enum OpenTab {
     /// A LanceDB directory on this machine.
     #[default]
     Local,
+    /// A Lance dataset on the Hugging Face Hub (read-only).
+    HuggingFace,
     /// A LanceDB Enterprise server.
     Enterprise,
 }
 
-/// What the Open dialog shows and edits: the tab, and the Enterprise
-/// connection form.
+/// What the Open dialog shows and edits: the tab, the Hugging Face dataset
+/// and the Enterprise connection form.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ConnectDialog {
     pub tab: OpenTab,
+    /// The Hugging Face dataset as typed (see [`crate::db::hub::dataset_uri`]).
+    pub hub_dataset: String,
     pub profiles: Profiles,
     /// Why the CLI config could not be read (only `local` is offered then).
     pub config_error: Option<String>,
@@ -120,6 +127,7 @@ impl ConnectDialog {
             ConnectField::Namespace => &mut self.namespace,
             ConnectField::ApiKey => &mut self.api_key,
             ConnectField::TokenFile => &mut self.token_file,
+            ConnectField::HubDataset => &mut self.hub_dataset,
         };
         *slot = value;
         self.checks = None;
