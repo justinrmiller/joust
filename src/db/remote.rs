@@ -26,8 +26,8 @@ use lancedb::index::scalar::FtsIndexBuilder;
 use lancedb::listing::ListingOptions;
 use lancedb::query::{ExecutableQuery, QueryBase};
 use lancedb::remote::{
-    AuthorizationCodeOptions, ClientAuthMethod, ClientConfig, HeaderProvider, OAuthConfig,
-    OAuthFlow, OAuthSession, TlsConfig, TokenCacheOptions,
+    AuthorizationCodeOptions, ClientAuthMethod, ClientConfig, DeviceCodeOptions, HeaderProvider,
+    OAuthConfig, OAuthFlow, OAuthSession, TlsConfig, TokenCacheOptions,
 };
 use lancedb::sql::Query;
 use serde_json::Value;
@@ -1063,7 +1063,9 @@ async fn oauth_config(
             }
             OAuthFlow::AuthorizationCode(options)
         }
-        OidcFlow::DeviceCode => OAuthFlow::DeviceCode,
+        // PKCE stays off, as before lancedb 0.42; it does not change the
+        // session cache key, so a CLI session is found either way.
+        OidcFlow::DeviceCode => OAuthFlow::DeviceCode(DeviceCodeOptions::new()),
     };
     let config = OAuthConfig {
         issuer_url: settings.issuer_url.clone(),

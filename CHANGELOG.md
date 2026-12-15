@@ -10,6 +10,29 @@ it at the top of the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- lancedb 0.41 → 0.42 and lance 14 → 15, with arrow 59.3 and DataFusion 55.3.
+  Building from source needs Rust 1.95 or newer. The status bar names
+  LanceDB 0.42.
+- The Python scripts follow: lancedb 0.42 and pylance 15.
+- Dependencies updated to their newest releases at least 14 days old: compatible
+  updates across Cargo.lock and uv.lock, and in CI taiki-e/install-action
+  2.90.11, setup-uv 10.4.0, cargo-llvm-cov 0.9.2 and cargo-deny 0.22.2.
+
+### Fixed
+
+- In the Open dialog's profile list, a long server address with no hyphen to
+  break at ran out of the list and across the form beside it. It now wraps
+  inside the list, as do long connection-check details and errors.
+- In the sidebar, a long recent Enterprise connection (or Hugging Face dataset)
+  in a narrow window squeezed its badge out of sight. The badge now keeps its
+  place and the label is cut off at the sidebar's edge.
+- Cargo.lock no longer locks yanked releases of serde, serde_core and
+  serde_derive (1.0.229), pin-project-lite (0.2.17) and owned_ttf_parser
+  (0.25.1). Their replacements are newer than 14 days because every older
+  compatible release is yanked.
+
 ## [0.2.0] - 2026-12-01
 
 joust now works with more than local folders: it connects to LanceDB
