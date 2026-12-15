@@ -31,7 +31,9 @@ it at the top of the GitHub release notes.
 - Cargo.lock no longer locks yanked releases of serde, serde_core and
   serde_derive (1.0.229), pin-project-lite (0.2.17) and owned_ttf_parser
   (0.25.1). Their replacements are newer than 14 days because every older
-  compatible release is yanked.
+  compatible release is yanked. owned_ttf_parser 0.25.3 made a field private
+  that ab_glyph 0.2.32 reads, so ab_glyph (used on Linux for window
+  decorations) moves to 0.2.33, released alongside it.
 - serde_json 1.0.154 → 1.0.157 for RUSTSEC-2026-0649, RUSTSEC-2026-0650 and
   RUSTSEC-2026-0659 (raw-value handling that skipped JSON validation and the
   nesting limit, and a non-UTF-8 error message for `bool` map keys). The fix is
