@@ -233,7 +233,7 @@ there. `sudo PREFIX=/usr/local ./install.sh` installs for everyone, and
 
 Requirements:
 
-- Rust 1.94 or newer.
+- Rust 1.95 or newer.
 - `protoc` (the Protocol Buffers compiler), needed by Lance's build scripts:
   `apt install protobuf-compiler`, `brew install protobuf`, or
   `choco install protoc`.

@@ -14,8 +14,8 @@ dependencies = [
     # and lance in Cargo.lock), so tables written by the scripts use a Lance
     # format joust can read. scripts/check_pins.py (run in CI) fails when they
     # drift: lancedb must match the crate's major.minor, pylance its major.
-    "lancedb==0.41.*",
-    "pylance==14.*",
+    "lancedb==0.42.*",
+    "pylance==15.*",
     "pyarrow>=16",
 ]
 

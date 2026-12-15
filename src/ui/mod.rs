@@ -362,7 +362,7 @@ fn status_bar(app: &App) -> Element<'_, Message> {
 }
 
 /// LanceDB version joust was built against (for the status bar).
-const LANCEDB_VERSION: &str = "0.41";
+const LANCEDB_VERSION: &str = "0.42";
 
 #[derive(Clone, Copy)]
 enum DotKind {
@@ -465,17 +465,12 @@ fn recent_connections(app: &App) -> Element<'_, Message> {
         list = list.push(section_label("Recent"));
         for recent in &app.settings.recent_databases {
             let label: Element<'_, Message> = match crate::db::hub::dataset_path(recent) {
-                Some(dataset) => row![
+                Some(dataset) => labelled_with_badge(
                     text(grid::truncate(dataset, 28))
                         .size(12)
                         .font(Font::MONOSPACE),
-                    Space::new().width(Fill),
-                    container(text("Hugging Face").size(10))
-                        .padding([1, 5])
-                        .style(theme::badge),
-                ]
-                .align_y(Alignment::Center)
-                .into(),
+                    "Hugging Face",
+                ),
                 None => text(grid::truncate(recent, 40))
                     .size(12)
                     .font(Font::MONOSPACE)
@@ -495,16 +490,10 @@ fn recent_connections(app: &App) -> Element<'_, Message> {
         list = list.push(section_label("Recent Enterprise"));
         for target in &app.settings.recent_enterprise {
             list = list.push(
-                button(
-                    row![
-                        text(grid::truncate(&target.label(), 34)).size(12),
-                        Space::new().width(Fill),
-                        container(text("Enterprise").size(10))
-                            .padding([1, 5])
-                            .style(theme::badge),
-                    ]
-                    .align_y(Alignment::Center),
-                )
+                button(labelled_with_badge(
+                    text(grid::truncate(&target.label(), 34)).size(12),
+                    "Enterprise",
+                ))
                 .width(Fill)
                 .padding([4, 6])
                 .on_press(Message::OpenRecentEnterprise(target.clone()))
@@ -513,6 +502,23 @@ fn recent_connections(app: &App) -> Element<'_, Message> {
         }
     }
     list.into()
+}
+
+/// A recent connection's label with a badge at the right. The badge keeps
+/// its size; the label gets the rest of the row and is cut off at its edge
+/// when the sidebar is too narrow for it.
+fn labelled_with_badge<'a>(label: text::Text<'a>, badge: &'static str) -> Element<'a, Message> {
+    row![
+        container(label.wrapping(text::Wrapping::None))
+            .width(Fill)
+            .clip(true),
+        container(text(badge).size(10))
+            .padding([1, 5])
+            .style(theme::badge),
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center)
+    .into()
 }
 
 /// The heading above a namespace's tables in a server catalog.
@@ -2435,6 +2441,62 @@ mod tests {
             [Message::OpenRecentEnterprise(t)] if *t == target
         ));
         render(&mut app, ThemeId::GruvboxDark);
+    }
+
+    /// A server address without hyphens has nowhere to break between words.
+    const LONG_ADDRESS: &str =
+        "https://query.lancedbenterprise.useast1.prodinternal.examplecorporation.com:8443";
+
+    /// A long recent connection keeps its badge inside the sidebar, even in a
+    /// narrow window.
+    #[test]
+    fn long_recent_enterprise_label_stays_in_the_sidebar() {
+        let mut app = app();
+        app.settings
+            .remember_enterprise(&crate::enterprise::EnterpriseTarget {
+                rest_url: LONG_ADDRESS.into(),
+                database: "analytics_warehouse_production".into(),
+                ..crate::enterprise::EnterpriseTarget::default()
+            });
+        let mut ui = Simulator::with_size(iced::Settings::default(), (1024.0, 720.0), view(&app));
+        let badge = ui.find("Enterprise").expect("the badge").bounds();
+        let run = ui.find("▶  Run").expect("the Run button").bounds();
+        // Laid out after a label too wide for the row, the badge was squeezed
+        // to nothing (or, failing that, pushed past the sidebar).
+        assert!(badge.width > 30.0, "badge squeezed: {badge:?}");
+        assert!(
+            badge.x + badge.width <= run.x,
+            "badge {badge:?} spills past the sidebar into the editor (Run at {run:?})"
+        );
+    }
+
+    /// A long profile address wraps inside the Open dialog's profile list
+    /// instead of running across the form beside it.
+    #[test]
+    fn long_profile_address_wraps_in_the_profile_list() {
+        use crate::enterprise::dialog::OpenTab;
+        use crate::enterprise::profiles::Profile;
+
+        let mut app = app();
+        send(&mut app, Message::OpenConnectDialog);
+        send(&mut app, Message::SelectOpenTab(OpenTab::Enterprise));
+        app.connect.as_mut().unwrap().profiles.entries.insert(
+            "prod".into(),
+            Profile {
+                http_server_url: Some(LONG_ADDRESS.into()),
+                ..Profile::default()
+            },
+        );
+        let mut ui = window(&app);
+        let address = ui.find(LONG_ADDRESS).expect("the address").bounds();
+        // One 11 px line is about 14 px tall. Wrapped only at word breaks,
+        // the address takes two lines, "https://" and a 73-character rest
+        // about 480 px wide that runs out of the 230 px list; wrapped inside
+        // that rest too, it takes four.
+        assert!(
+            address.height > 3.0 * 14.0,
+            "the address did not wrap: {address:?}"
+        );
     }
 
     /// Against a running server (see `db::remote::tests::against_a_running_server`).

@@ -78,10 +78,14 @@ fn card<'a>(app: &'a App, dialog: &'a ConnectDialog) -> Element<'a, Message> {
     }
     if let Some(error) = &dialog.error {
         content = content.push(
-            container(text(error.as_str()).size(12))
-                .padding([8, 12])
-                .width(Fill)
-                .style(theme::error_banner),
+            container(
+                text(error.as_str())
+                    .size(12)
+                    .wrapping(text::Wrapping::WordOrGlyph),
+            )
+            .padding([8, 12])
+            .width(Fill)
+            .style(theme::error_banner),
         );
     }
     content = content.push(match dialog.tab {
@@ -233,9 +237,17 @@ fn profile_list(dialog: &ConnectDialog) -> Element<'_, Message> {
         let selected = dialog.selected.as_deref() == Some(name.as_str());
         list = list.push(
             button(
+                // Addresses often have no hyphen or space to break at,
+                // so they also break between characters to stay in the list.
                 column![
-                    text(name.as_str()).size(13).font(BOLD),
-                    faint(address).size(11).font(Font::MONOSPACE),
+                    text(name.as_str())
+                        .size(13)
+                        .font(BOLD)
+                        .wrapping(text::Wrapping::WordOrGlyph),
+                    faint(address)
+                        .size(11)
+                        .font(Font::MONOSPACE)
+                        .wrapping(text::Wrapping::WordOrGlyph),
                 ]
                 .spacing(2),
             )
@@ -246,7 +258,11 @@ fn profile_list(dialog: &ConnectDialog) -> Element<'_, Message> {
         );
     }
     if let Some(error) = &dialog.config_error {
-        list = list.push(danger(error.as_str()).size(11));
+        list = list.push(
+            danger(error.as_str())
+                .size(11)
+                .wrapping(text::Wrapping::WordOrGlyph),
+        );
     }
     list.into()
 }
@@ -412,7 +428,10 @@ fn checks_view(checks: &[Check]) -> Element<'_, Message> {
                     .size(12)
                     .font(BOLD)
                     .width(CHECK_LABEL_WIDTH),
-                muted(check.detail.as_str()).size(12).width(Fill),
+                muted(check.detail.as_str())
+                    .size(12)
+                    .width(Fill)
+                    .wrapping(text::Wrapping::WordOrGlyph),
             ]
             .spacing(6)
             .align_y(Alignment::Start),
