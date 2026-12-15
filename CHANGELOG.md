@@ -32,6 +32,10 @@ it at the top of the GitHub release notes.
   serde_derive (1.0.229), pin-project-lite (0.2.17) and owned_ttf_parser
   (0.25.1). Their replacements are newer than 14 days because every older
   compatible release is yanked.
+- serde_json 1.0.154 → 1.0.157 for RUSTSEC-2026-0649, RUSTSEC-2026-0650 and
+  RUSTSEC-2026-0659 (raw-value handling that skipped JSON validation and the
+  nesting limit, and a non-UTF-8 error message for `bool` map keys). The fix is
+  newer than 14 days; security fixes skip the wait.
 
 ## [0.2.0] - 2026-12-01
 
